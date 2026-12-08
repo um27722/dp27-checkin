@@ -249,7 +249,7 @@ input[type=date]{background:var(--bg);border:1px solid var(--line);color:var(--t
   <div class="grid">
     <div class="card">
       <h3>รายการของขวัญ (จับทันทีหลังเช็คอิน)</h3>
-      <div style="overflow-x:auto"><table><thead><tr><th>รหัส</th><th>ของ</th><th>จำนวน</th><th>แจกแล้ว</th><th>เหลือ</th><th></th></tr></thead><tbody id="giftRows"></tbody></table></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>รหัส</th><th style="width:55%">ของ</th><th>จำนวน</th><th>แจกแล้ว</th><th>เหลือ</th><th></th></tr></thead><tbody id="giftRows"></tbody></table></div>
       <div class="btns" style="margin-top:10px"><button class="btn ghost sm" id="gAdd">+ เพิ่มของ</button><button class="btn pink sm" id="gSave">บันทึกรายการนี้</button></div>
       <div id="giftSum" style="margin-top:12px;font-size:14px;color:var(--muted)"></div>
       <label class="chk"><input type="checkbox" id="gGuest" checked> แขกจับของได้ด้วย</label>
@@ -743,8 +743,8 @@ function renderGifts(){
   const totalQty=S.gifts.reduce((s,g)=>s+(+g.qty||0),0), elig=PEOPLE.filter(giftEligible).length, drawn=Object.keys(S.giftOf).length;
   const ro=IS_ADMIN?'':'disabled';
   $('#giftRows').innerHTML=S.gifts.map((g,i)=>`<tr><td><span class="gdot" style="background:${GCOL[i%GCOL.length]}">${esc(g.code)}</span></td>
-    <td><input type="text" class="gin" data-i="${i}" data-f="name" value="${esc(g.name)}" ${ro}></td>
-    <td><input type="number" class="gin" data-i="${i}" data-f="qty" value="${+g.qty||0}" min="0" style="width:90px" ${ro}></td>
+    <td><input type="text" class="gin" data-i="${i}" data-f="name" value="${esc(g.name)}" placeholder="เช่น กระเป๋าผ้า" style="min-width:220px;width:100%" ${ro}></td>
+    <td><input type="number" class="gin" data-i="${i}" data-f="qty" value="${+g.qty||0}" min="0" style="width:80px" ${ro}></td>
     <td>${given(g.code)}</td><td><b style="color:${remain(g)?'var(--text)':'var(--red)'}">${remain(g)}</b></td>
     <td>${IS_ADMIN?`<button class="link" data-gdel="${i}">ลบ</button>`:''}</td></tr>`).join('');
   $('#giftSum').innerHTML=(S.giftsSaved?'':'<span style="color:var(--amber)">⚠ ยังไม่ได้บันทึกรายการของขวัญ (ตัวอย่าง) — Admin แก้แล้วกด บันทึก</span><br>')+`ของรวม <b>${totalQty}</b> ชิ้น · คนมีสิทธิ์จับ <b>${elig}</b> คน · จับไปแล้ว <b>${drawn}</b> คน`+(totalQty<elig?` · <span style="color:var(--red)">⚠ ของไม่พอ ขาด ${elig-totalQty} ชิ้น</span>`:` · <span style="color:var(--green)">ของพอ</span>`);
