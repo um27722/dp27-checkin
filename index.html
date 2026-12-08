@@ -443,7 +443,7 @@ const disp=p=>p.nick?`${p.name} (${p.nick})`:p.name;
 function monthsBetween(a,b){const d1=new Date(a),d2=new Date(b);if(isNaN(d1)||isNaN(d2))return null;let m=(d2.getFullYear()-d1.getFullYear())*12+(d2.getMonth()-d1.getMonth());if(d2.getDate()<d1.getDate())m--;return Math.max(0,m);}
 function buildPeople(){
   PEOPLE=ROSTER.map((r,i)=>{const tm=r.start?monthsBetween(r.start,S.eventDate):null;
-    return {...r,kind:'staff',tenureM:tm,tenure:tm==null?'ไม่ทราบ':`${Math.floor(tm/12)} ปี ${tm%12} เดือน`,hasPhoto:!!r.photo,photo:r.photo||avatar((r.nick||r.name||'?').replace(/^คุณ/,'')[0],i)};})
+    return {...r,nick:(r.nick&&r.nick!=='0'&&r.nick!=='-')?r.nick:'',kind:'staff',tenureM:tm,tenure:tm==null?'ไม่ทราบ':`${Math.floor(tm/12)} ปี ${tm%12} เดือน`,hasPhoto:!!r.photo,photo:r.photo||avatar((r.nick||r.name||'?').replace(/^คุณ/,'')[0],i)};})
     .concat(WALKINS.map(w=>({...w,kind:'guest',type:'แขก',tenure:'',photo:NOPHOTO,walkin:true,draw:true,gift:true,team:true})));
   byId=Object.fromEntries(PEOPLE.map(p=>[p.id,p]));
 }
