@@ -192,6 +192,19 @@ body.dark .sync.ok{background:rgba(45,168,83,.18);color:#7fe0a0}body.dark .sync.
 .toast.bad{background:var(--red)!important;color:#fff!important}
 input[type=date]{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit}
 .logostrip{display:flex;gap:3px;margin-top:8px}.logostrip span{height:4px;flex:1;border-radius:2px}
+
+.seatgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.stab{background:var(--card);border:1.5px solid var(--line,#dde5dd);border-radius:14px;padding:10px 12px;break-inside:avoid}
+.stab h4{margin:0 0 6px;display:flex;justify-content:space-between;align-items:center;font-family:'Kanit','Sarabun',sans-serif;font-size:17px}
+.stab h4 small{font-weight:400;color:var(--muted);font-size:12px}
+.stab.V{border-color:#d4a017;background:linear-gradient(0deg,var(--card),rgba(212,160,23,.08))}
+.stab.G{border-color:#7b5cd6}.stab.T{border-style:dashed}.stab.full h4 small{color:var(--amber)}
+.stab .sp{display:flex;gap:6px;align-items:center;font-size:13px;padding:2px 0;cursor:default}
+.stab .sp.in{font-weight:600}.stab .sp .ck{color:var(--green);width:14px}.stab .sp .br{color:var(--muted);font-size:11px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px}
+body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:rgba(0,0,0,.05);border-radius:6px}
+.zonehd{margin:18px 0 8px;font-family:'Kanit','Sarabun',sans-serif;font-size:18px}
+.seatbig{display:inline-block;background:#d4a017;color:#fff;border-radius:10px;padding:2px 12px;font-family:'Kanit','Sarabun',sans-serif;font-size:20px;margin-left:4px}
+@media print{header,nav,.themebar,#toast,.view:not(#v-seat),#v-seat .noprint{display:none!important}#v-seat{display:block!important}.stab{border-width:1px}body{background:#fff}}
 </style>
 </head>
 <body>
@@ -215,6 +228,7 @@ input[type=date]{background:var(--bg);border:1px solid var(--line);color:var(--t
   <button data-v="rec" class="on"><b>1</b>Reception</button>
   <button data-v="gift"><b>2</b>ของขวัญ</button>
   <button data-v="team"><b>3</b>ทีม</button>
+  <button data-v="seat"><b>🪑</b>โต๊ะ</button>
   <button data-v="draw"><b>4</b>Lucky Draw</button>
   <button data-v="list"><b>5</b>สรุป / รายชื่อ</button>
   <button data-v="admin"><b>6</b>ตั้งค่า</button>
@@ -324,6 +338,25 @@ input[type=date]{background:var(--bg);border:1px solid var(--line);color:var(--t
   <div class="teams" id="teams"></div>
 </section>
 
+<!-- SEATING -->
+<section class="view" id="v-seat">
+  <div class="card noprint" style="margin-bottom:16px">
+    <div class="tgrid">
+      <div><label class="k">ค้นหาว่าใครนั่งโต๊ะไหน</label><input type="text" id="sQ" placeholder="ชื่อ / ชื่อเล่น / รหัส / สาขา"></div>
+      <div class="sAdm"><label class="k">ที่นั่งต่อโต๊ะ</label><select id="sSize"><option>6</option><option>8</option><option>10</option><option>12</option></select></div>
+      <div class="sAdm"><label class="k">โต๊ะ VIP</label><input type="number" id="sVip" min="0" max="30" style="width:90px"></div>
+      <div class="sAdm"><label class="k">โต๊ะแขก</label><input type="number" id="sGuest" min="0" max="40" style="width:90px"></div>
+    </div>
+    <div class="btns sAdm" style="margin-top:14px">
+      <button class="btn pink" id="sPlan">🪑 จัดโต๊ะพนักงานล่วงหน้า</button>
+      <button class="btn ghost" id="sPrint">🖨 พิมพ์ผังโต๊ะ</button>
+    </div>
+    <div class="gsub" style="margin-top:8px">ลำดับหน้าเวที → หลังงาน: <b>VIP</b> (ผู้บริหาร + แขกที่ติ๊ก VIP) · <b>แขก</b> (ได้โต๊ะตอนเช็คอินที่จุด 3) · <b>DPharmacy</b> · <b>DEAR Hearing</b> · <b>ช่าง</b> — คนสาขาเดียวกันนั่งด้วยกัน สาขาเล็กรวมโต๊ะกัน<br>Admin: กดชื่อคนเพื่อย้ายโต๊ะ (เช่น ย้ายเข้า VIP)</div>
+    <div id="sSum" style="margin-top:8px;font-size:14px"></div>
+  </div>
+  <div id="seats"></div>
+</section>
+
 <!-- ADMIN -->
 <section class="view" id="v-admin">
   <div class="grid">
@@ -402,7 +435,8 @@ const NOPHOTO='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns
 
 // ---------- state (mirror of the shared database) ----------
 let PEOPLE=[], byId={}, ROSTER=[], WALKINS=[];
-const S={checkins:{},winners:[],teams:{},teamN:DEFAULT_TEAMS,gifts:DEFAULT_GIFTS.map(g=>({...g})),giftsSaved:false,giftOf:{},handed:{},eventDate:DEFAULT_EVENT,rosterParts:[]};
+const SEAT_DEF={size:8,vip:7,guest:10};
+const S={seats:{},seatCfg:{...SEAT_DEF},checkins:{},winners:[],teams:{},teamN:DEFAULT_TEAMS,gifts:DEFAULT_GIFTS.map(g=>({...g})),giftsSaved:false,giftOf:{},handed:{},eventDate:DEFAULT_EVENT,rosterParts:[]};
 const $=s=>document.querySelector(s);
 const fmt=t=>new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
 const disp=p=>p.nick?`${p.name} (${p.nick})`:p.name;
@@ -456,9 +490,10 @@ async function initDB(){
   col('checkins',s=>{S.checkins=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));names(Object.values(S.checkins).map(c=>c.by));});
   col('winners',s=>{S.winners=s.docs.map(d=>({_doc:d.id,...d.data()})).sort((a,b)=>a.at-b.at);});
   col('teams',s=>{S.teams=Object.fromEntries(s.docs.map(d=>[d.id,d.data().t]));});
+  col('seats',s=>{S.seats=Object.fromEntries(s.docs.map(d=>[d.id,String(d.data().t)]));});
   col('giftOf',s=>{S.giftOf={};S.handed={};s.docs.forEach(d=>{const x=d.data();S.giftOf[d.id]=x;if(x.handed)S.handed[d.id]=x.handed;});});
   DB.doc('gifts/stock').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().items)){S.gifts=s.data().items.map(x=>({...x}));S.giftsSaved=true;}else S.giftsSaved=false;scheduleRender();},onErr);
-  DB.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};S.teamN=+c.teamN||DEFAULT_TEAMS;S.eventDate=c.eventDate||DEFAULT_EVENT;buildPeople();if($('#tN'))$('#tN').value=String(S.teamN);if($('#evDate'))$('#evDate').value=S.eventDate;scheduleRender();},onErr);
+  DB.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};S.teamN=+c.teamN||DEFAULT_TEAMS;S.seatCfg={...SEAT_DEF,...(c.seat||{})};S.seatZone=c.seatZone||S.seatZone||{};S.eventDate=c.eventDate||DEFAULT_EVENT;buildPeople();if($('#tN'))$('#tN').value=String(S.teamN);if($('#evDate'))$('#evDate').value=S.eventDate;scheduleRender();},onErr);
 }
 
 // ---------- helpers ----------
@@ -469,8 +504,8 @@ function bandLabel(c){if(!c)return '—';const st=stById(c.station);return (st.p
 function bandHtml(c){const g=stById(c.station).kind==='guest';return `<span class="band ${g?'g':''}">🎟 ${bandLabel(c)}</span>`;}
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.classList.toggle('bad',!!bad);t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200);}
 function confirmBox(html){return new Promise(r=>{$('#mText').innerHTML=html;$('#modal').classList.add('on');$('#mOk').onclick=()=>{$('#modal').classList.remove('on');r(true)};$('#mNo').onclick=()=>{$('#modal').classList.remove('on');r(false)};});}
-function promptBox(){return new Promise(r=>{$('#mText').innerHTML=`<h3 style="color:var(--text)">เพิ่มแขก walk-in</h3><label class="k">ชื่อ-นามสกุล</label><input type="text" id="wName"><div style="height:10px"></div><label class="k">มากับใคร / หน่วยงาน</label><input type="text" id="wCo" placeholder="เช่น ผู้ติดตามคุณวิชัย">`;$('#modal').classList.add('on');setTimeout(()=>$('#wName').focus(),50);
-  $('#mOk').onclick=()=>{const n=$('#wName').value.trim();if(!n){$('#wName').focus();return;}$('#modal').classList.remove('on');r({n,c:$('#wCo').value.trim()||'walk-in'});};$('#mNo').onclick=()=>{$('#modal').classList.remove('on');r(null)};});}
+function promptBox(){return new Promise(r=>{$('#mText').innerHTML=`<h3 style="color:var(--text)">เพิ่มแขก walk-in</h3><label class="k">ชื่อ-นามสกุล</label><input type="text" id="wName"><div style="height:10px"></div><label class="k">มากับใคร / หน่วยงาน</label><input type="text" id="wCo" placeholder="เช่น ผู้ติดตามคุณวิชัย"><label class="chk" style="margin-top:12px"><input type="checkbox" id="wVip"> <b>VIP / ผู้แทนบริษัท</b> — นั่งโต๊ะ VIP</label>`;$('#modal').classList.add('on');setTimeout(()=>$('#wName').focus(),50);
+  $('#mOk').onclick=()=>{const n=$('#wName').value.trim();if(!n){$('#wName').focus();return;}$('#modal').classList.remove('on');r({n,c:$('#wCo').value.trim()||'walk-in',v:$('#wVip').checked});};$('#mNo').onclick=()=>{$('#modal').classList.remove('on');r(null)};});}
 
 // ---------- theme ----------
 function setTheme(t){document.body.dataset.theme=t;document.querySelectorAll('.themebar button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));try{localStorage.setItem('dp27theme',t)}catch(e){}}
@@ -519,7 +554,7 @@ function renderStation(){
   $('#q').placeholder=st.kind==='guest'?'เช่น วิชัย หรือ Supplier':'เช่น 240002, DH-005, PC-01 หรือ ชื่อเล่น';
   $('#walkin').innerHTML=st.kind==='guest'&&CAN_WRITE?'<button class="btn ghost sm" id="walkBtn" style="margin-top:10px;width:100%">+ แขก walk-in (ไม่มีในรายชื่อ)</button>':'';
   const wb=$('#walkBtn'); if(wb) wb.onclick=async()=>{const r=await promptBox();if(!r)return;const id='W'+Date.now().toString(36).toUpperCase();
-    const w={name:r.n,nick:'',company:r.c,branch:'—',addedBy:ME||'',at:Date.now()};WALKINS.push({id,...w});buildPeople();wset('walkins/'+id,w);selected=id;$('#q').value=r.n;renderResults();renderDetail();};
+    const w={name:r.n,nick:'',company:r.c,branch:'—',addedBy:ME||'',at:Date.now(),...(r.v?{vip:true}:{})};WALKINS.push({id,...w});buildPeople();wset('walkins/'+id,w);selected=id;$('#q').value=r.n;renderResults();renderDetail();};
 }
 function renderResults(){
   const qs=$('#q').value, list=search(qs);
@@ -544,7 +579,7 @@ function renderDetail(flash){
   flash=flash||flashId===p.id;
   const c=S.checkins[p.id], st=curSt(), g=p.kind==='guest';
   let status;
-  const tb=S.teams[p.id]!=null?`<div style="margin-top:8px">${teamBadge(S.teams[p.id])} <span style="font-weight:400;font-size:14px">ให้สติกเกอร์/ผ้าพันคอสีทีม</span></div>`:'';
+  const tb=(S.seats[p.id]?`<div style="margin-top:8px">🪑 นั่ง <span class="seatbig">${tLabel(S.seats[p.id])}</span></div>`:'')+(S.teams[p.id]!=null?`<div style="margin-top:8px">${teamBadge(S.teams[p.id])} <span style="font-weight:400;font-size:14px">ให้สติกเกอร์/ผ้าพันคอสีทีม</span></div>`:'');
   if(c&&flash) status=`<div class="banner ok">✓ ยืนยันแล้ว — ให้สายรัด ${bandHtml(c)}${tb}<div style="font-weight:400;margin-top:6px">${p.draw===false?'ผู้บริหาร — ไม่อยู่ในหม้อ Lucky Draw':'ชื่อขึ้นกำแพง Lucky Draw แล้ว'}</div></div>`;
   else if(c) status=`<div class="banner dup">⚠ ยืนยันไปแล้วเมื่อ ${fmt(c.at)} โดย ${esc(who(c.by))} ที่${stById(c.station).name} · สายรัด ${bandLabel(c)}<div style="font-weight:400;margin-top:6px">ถ้าคนตรงหน้าไม่ใช่คนนี้ อาจมีคนใช้ชื่อ/รหัสซ้ำ — แจ้ง Admin</div></div>`;
   else{const n=nextNo(st);
@@ -560,6 +595,7 @@ function renderDetail(flash){
     const n=nextNo(st); if(!n) return;
     const rec={band:n,station:st.id,by:ME||'',at:Date.now()};
     S.checkins[p.id]=rec; wset('checkins/'+p.id,rec);
+    if(p.kind==='guest') assignGuestSeat(p);
     if($('#tAuto').checked&&p.team!==false&&S.teams[p.id]==null&&(p.kind==='staff'||$('#kGuest').checked)) assignLate([p.id]);
     flashId=p.id; toast(`ยืนยัน ${p.nick||p.name} · สายรัด ${bandLabel(rec)}`);
     renderAll();
@@ -865,7 +901,7 @@ $('#wipeBtn').onclick=async()=>{
   if(!(await confirmBox(`ล้างข้อมูลทดสอบทั้งหมด?<br><span style="color:var(--muted);font-size:13px">เช็คอิน ${Object.keys(S.checkins).length} · ทีม ${Object.keys(S.teams).length} · ของขวัญที่จับ ${Object.keys(S.giftOf).length} · รางวัล ${S.winners.length} · walk-in ${WALKINS.length}<br>รายชื่อพนักงานและรายการของขวัญยังอยู่ · <b>ย้อนกลับไม่ได้</b></span>`)))return;
   if(!(await confirmBox('ยืนยันอีกครั้ง — ห้ามกดระหว่างวันงานจริง')))return;
   Object.keys(S.checkins).forEach(id=>wdel('checkins/'+id));Object.keys(S.teams).forEach(id=>wdel('teams/'+id));
-  Object.keys(S.giftOf).forEach(id=>wdel('giftOf/'+id));S.winners.forEach(w=>wdel('winners/'+w._doc));WALKINS.forEach(w=>wdel('walkins/'+w.id));
+  Object.keys(S.giftOf).forEach(id=>wdel('giftOf/'+id));S.winners.forEach(w=>wdel('winners/'+w._doc));WALKINS.forEach(w=>wdel('walkins/'+w.id));Object.keys(S.seats).filter(id=>/^W/.test(id)||!byId[id]||byId[id].kind==='guest').forEach(id=>{wdel('seats/'+id);delete S.seats[id];});
   S.checkins={};S.teams={};S.giftOf={};S.handed={};S.winners=[];WALKINS=[];buildPeople();selected=null;flashId=null;renderAll();
   toast(`กำลังลบ ${n} รายการ…`);
 };
@@ -886,8 +922,82 @@ $('#impFile').onchange=async e=>{
   toast(`กำลังบันทึก ${ppl.length} คน (${parts.length} ชุด)…`);
 };
 
+// ---------- seating ----------
+const isTech=p=>/^(ช่าง|ผู้ช่วยช่าง)/.test(p.position||'')||/^CT-/.test(p.id||'');
+const isExec=p=>p.type==='ผู้บริหาร';
+const ZN={V:'VIP',G:'แขก',P:'DPharmacy',D:'DEAR Hearing',T:'ช่าง'};
+const zoneOf=t=>/^V/.test(t)?'V':/^G/.test(t)?'G':(S.seatZone&&S.seatZone[t])||'P';
+const tLabel=t=>/^[VG]/.test(t)?(t[0]==='V'?'VIP ':'แขก ')+t.slice(1):'โต๊ะ '+t;
+function seatOcc(){const o={};Object.entries(S.seats).forEach(([id,t])=>{if(byId[id])(o[t]=o[t]||[]).push(byId[id]);});return o;}
+function freeIn(prefix,n){const o=seatOcc(),sz=S.seatCfg.size;for(let i=1;i<=n;i++){const t=prefix+i;if((o[t]||[]).length<sz)return t;}return null;}
+function assignGuestSeat(p){
+  if(S.seats[p.id]) return;
+  const c=S.seatCfg; let t=p.vip?(freeIn('V',c.vip)||freeIn('G',c.guest)):(freeIn('G',c.guest)||freeIn('V',c.vip));
+  if(!t){let i=c.guest+1;const o=seatOcc();while((o['G'+i]||[]).length>=c.size)i++;t='G'+i;}
+  S.seats[p.id]=t; wset('seats/'+p.id,{t});
+}
+function planSeats(){
+  const c=S.seatCfg, sz=c.size, staff=PEOPLE.filter(p=>p.kind==='staff'), plan={};
+  // VIP: keep anyone an admin moved into VIP, add executives
+  const vipIds=staff.filter(p=>isExec(p)||/^V/.test(S.seats[p.id]||'')).map(p=>p.id);
+  const vOcc={};Object.entries(S.seats).forEach(([id,t])=>{if(/^V/.test(t)&&byId[id]&&byId[id].kind==='guest')vOcc[t]=(vOcc[t]||0)+1;});
+  vipIds.forEach(id=>{const keep=S.seats[id];if(keep&&/^V/.test(keep)){plan[id]=keep;vOcc[keep]=(vOcc[keep]||0)+1;return;}
+    let i=1;while((vOcc['V'+i]||0)>=sz)i++;plan[id]='V'+i;vOcc['V'+i]=(vOcc['V'+i]||0)+1;});
+  let n=1; const zone={};
+  for(const z of ['P','D','T']){
+    const ppl=staff.filter(p=>!plan[p.id]&&(z==='T'?isTech(p):!isTech(p)&&(z==='D')===(p.company==='DEAR Hearing')));
+    const by={};ppl.forEach(p=>(by[p.branch||'-']=by[p.branch||'-']||[]).push(p));
+    const brs=Object.entries(by).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'th'));
+    const bins=[];
+    for(const [,m] of brs){m.sort((a,b)=>String(a.id).localeCompare(String(b.id)));let i=0;for(;m.length-i>=sz;i+=sz)bins.push(m.slice(i,i+sz));const r=m.slice(i);if(!r.length)continue;
+      const b=bins.find(x=>x.partial&&x.length+r.length<=sz);if(b)b.push(...r);else{const nb=[...r];nb.partial=true;bins.push(nb);}}
+    bins.forEach(b=>{const t=String(n++);zone[t]=z;b.forEach(p=>plan[p.id]=t);});
+  }
+  S.seatZone=zone; wmerge('config/main',{seatZone:zone});
+  let w=0; staff.forEach(p=>{const t=plan[p.id];if(t&&S.seats[p.id]!==t){S.seats[p.id]=t;wset('seats/'+p.id,{t});w++;}});
+  Object.keys(S.seats).forEach(id=>{const p=byId[id];if(p&&p.kind==='staff'&&!plan[id]){delete S.seats[id];wdel('seats/'+id);w++;}});
+  return {n:n-1,w};
+}
+function seatOrder(t){const z=zoneOf(t);return ({V:0,G:1,P:2,D:3,T:4}[z])*1000+(parseInt(String(t).replace(/^\D/,''))||0);}
+function renderSeats(){
+  if(!$('#seats')) return;
+  const c=S.seatCfg, sz=c.size, occ=seatOcc(), q=($('#sQ').value||'').trim().toLowerCase();
+  const tables=new Set(Object.keys(occ));for(let i=1;i<=c.vip;i++)tables.add('V'+i);for(let i=1;i<=c.guest;i++)tables.add('G'+i);
+  const list=[...tables].sort((a,b)=>seatOrder(a)-seatOrder(b));
+  const hit=p=>!q||[p.name,p.nick,p.id,p.branch,p.company].some(x=>String(x||'').toLowerCase().includes(q));
+  let html='',lastZ='';
+  list.forEach(t=>{const z=zoneOf(t),m=(occ[t]||[]).slice().sort((a,b)=>String(a.branch).localeCompare(String(b.branch),'th'));
+    if(q&&!m.some(hit))return;
+    if(z!==lastZ){html+=(lastZ?'</div>':'')+`<div class="zonehd">${ZN[z]}</div><div class="seatgrid">`;lastZ=z;}
+    const inN=m.filter(p=>S.checkins[p.id]).length;
+    html+=`<div class="stab ${z}${m.length>=sz?' full':''}"><h4>${tLabel(t)}<small>มาแล้ว ${inN}/${m.length} · ${m.length}/${sz} ที่</small></h4>${m.map(p=>`<div class="sp${S.checkins[p.id]?' in':''}" data-sid="${esc(p.id)}" ${q&&hit(p)?'style="background:rgba(255,200,0,.35);border-radius:6px"':''}><span class="ck">${S.checkins[p.id]?'✓':''}</span>${esc((p.nick?p.nick+' · ':'')+p.name)}<span class="br">${p.kind==='guest'?esc(p.company||'แขก'):esc(p.branch)}</span></div>`).join('')||'<div class="gsub">ว่าง</div>'}</div>`;});
+  $('#seats').innerHTML=(html?html+'</div>':'<div class="card empty">ยังไม่ได้จัดโต๊ะ — Admin กด “จัดโต๊ะพนักงานล่วงหน้า”</div>');
+  const staff=PEOPLE.filter(p=>p.kind==='staff'), no=staff.filter(p=>!S.seats[p.id]).length, used=list.filter(t=>(occ[t]||[]).length).length;
+  $('#sSum').innerHTML=`ใช้ ${used} โต๊ะ · มีที่นั่งแล้ว ${Object.keys(occ).length?Object.values(occ).reduce((a,m)=>a+m.length,0):0} คน`+(no?` · <span style="color:var(--amber)">พนักงานยังไม่มีโต๊ะ ${no} คน</span>`:'');
+  document.querySelectorAll('.sAdm').forEach(e=>e.style.display=IS_ADMIN?'':'none');
+  $('#sSize').value=String(sz);$('#sVip').value=c.vip;$('#sGuest').value=c.guest;
+  if(IS_ADMIN) document.querySelectorAll('#seats .sp').forEach(e=>e.onclick=()=>moveSeat(e.dataset.sid));
+}
+async function moveSeat(id){
+  const p=byId[id]; if(!p||!IS_ADMIN) return;
+  const occ=seatOcc(), c=S.seatCfg, ts=new Set(Object.keys(occ));for(let i=1;i<=c.vip;i++)ts.add('V'+i);for(let i=1;i<=c.guest;i++)ts.add('G'+i);
+  const nums=[...ts].filter(t=>/^\d+$/.test(t)).map(Number);const nextNum=String((nums.length?Math.max(...nums):0)+1);ts.add(nextNum);
+  const opts=[...ts].sort((a,b)=>seatOrder(a)-seatOrder(b)).map(t=>`<option value="${t}" ${S.seats[id]===t?'selected':''}>${tLabel(t)} (${(occ[t]||[]).length}/${c.size})${t===nextNum?' — โต๊ะใหม่':''}</option>`).join('');
+  $('#mText').innerHTML=`<h3 style="color:var(--text)">ย้ายโต๊ะ: ${esc(p.nick||p.name)}</h3><div class="gsub">${esc(p.company||'')} · ${esc(p.branch||'')}</div><div style="height:10px"></div><select id="mvT" style="width:100%">${opts}</select>`;
+  $('#modal').classList.add('on');
+  $('#mOk').onclick=()=>{const t=$('#mvT').value;$('#modal').classList.remove('on');if(t&&t!==S.seats[id]){S.seats[id]=t;wset('seats/'+id,{t});if(/^\d+$/.test(t)&&!(S.seatZone||{})[t]){S.seatZone={...(S.seatZone||{}),[t]:p.company==='DEAR Hearing'?'D':'P'};wmerge('config/main',{seatZone:S.seatZone});}toast(`ย้าย ${p.nick||p.name} → ${tLabel(t)}`);renderSeats();}};
+  $('#mNo').onclick=()=>$('#modal').classList.remove('on');
+}
+$('#sQ').addEventListener('input',renderSeats);
+const saveSeatCfg=()=>{if(!IS_ADMIN)return;S.seatCfg={size:+$('#sSize').value||8,vip:Math.max(0,+$('#sVip').value||0),guest:Math.max(0,+$('#sGuest').value||0)};wmerge('config/main',{seat:S.seatCfg});renderSeats();};
+['#sSize','#sVip','#sGuest'].forEach(x=>$(x).addEventListener('change',saveSeatCfg));
+$('#sPlan').onclick=async()=>{if(!IS_ADMIN)return;
+  if(!(await confirmBox(`จัดโต๊ะพนักงานทั้งหมดใหม่ (โต๊ะละ ${S.seatCfg.size} คน)?<br><span style="color:var(--muted);font-size:13px">ผู้บริหาร + คนที่ Admin ย้ายเข้า VIP ไว้ อยู่ VIP เหมือนเดิม · แขกที่ได้โต๊ะแล้วไม่ย้าย · การย้ายโต๊ะพนักงานทั่วไปด้วยมือจะถูกจัดใหม่</span>`)))return;
+  const r=planSeats();renderSeats();toast(`จัดแล้ว ใช้โต๊ะพนักงาน ${r.n} โต๊ะ`);};
+$('#sPrint').onclick=()=>{$('#sQ').value='';renderSeats();window.print();};
+
 // draw only the open tab (+ light shared bits); other tabs redraw when opened
-const VIEW_R={rec:()=>{renderStation();renderResults();renderDetail();renderRecent();},gift:()=>renderGifts(),team:()=>renderTeams(),draw:()=>{renderPool();renderWinners();},list:()=>renderList(),admin:()=>renderAdmin()};
+const VIEW_R={seat:()=>renderSeats(),rec:()=>{renderStation();renderResults();renderDetail();renderRecent();},gift:()=>renderGifts(),team:()=>renderTeams(),draw:()=>{renderPool();renderWinners();},list:()=>renderList(),admin:()=>renderAdmin()};
 function curView(){const v=document.querySelector('.view.on');return v?v.id.slice(2):'rec';}
 function renderAll(){renderSync();renderLayout();renderStats();(VIEW_R[curView()]||(()=>{}))();}
 function renderEverything(){renderSync();renderLayout();renderStats();Object.values(VIEW_R).forEach(f=>f());}
