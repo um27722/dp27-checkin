@@ -5,7 +5,7 @@
 (function () {
   const SB_URL = 'https://jknpkdhighszhxqsrjqr.supabase.co';
   const SB_KEY = 'sb_publishable_fR_f3nSndWqT_KtvBJJMbg_zf4eDCdJ';
-  const EMAIL = { staff: 'staff@dp27.app', admin: 'admin@dp27.app' };
+  const ACCOUNTS = ['staff@dp27.app', 'aum@dp27.app', 'pink@dp27.app']; // tried in order
   const DEV_KEY = 'dp27-device';
   const POLL_MS = 30000;              // safety refresh even if realtime is fine
   const HEAVY = new Set(['roster']);  // big docs: refetch on change, skip in polling
@@ -40,7 +40,7 @@
         <h2>🎉 ปีใหม่ 2027 · เข้าระบบ</h2>
         <p>สำหรับทีมงานเท่านั้น · ใส่ครั้งเดียวต่อเครื่อง</p>
         <label>ชื่อคนใช้เครื่องนี้ (เช่น แนน · จุด 1)</label><input id="lpDev" maxlength="40" required>
-        <label>PIN ทีมงาน (6 หลัก) หรือ PIN Admin (8 หลัก)</label><input id="lpPin" type="password" inputmode="numeric" maxlength="8" required>
+        <label>PIN</label><input id="lpPin" type="password" inputmode="numeric" maxlength="12" required>
         <button id="lpGo">เข้าระบบ</button><div class="err" id="lpErr"></div>
       </form>`;
       document.body.appendChild(o);
@@ -50,11 +50,15 @@
         const dev = o.querySelector('#lpDev').value.trim(), pin = o.querySelector('#lpPin').value.trim();
         const err = o.querySelector('#lpErr'), btn = o.querySelector('#lpGo');
         if (!dev) { err.textContent = 'ใส่ชื่อก่อน'; return; }
-        const kind = pin.length === 8 ? 'admin' : pin.length === 6 ? 'staff' : '';
-        if (!kind) { err.textContent = 'PIN ต้องเป็น 6 หรือ 8 หลัก'; return; }
+        if (pin.length < 6) { err.textContent = 'PIN ไม่ถูกต้อง'; return; }
         btn.disabled = true; err.textContent = 'กำลังตรวจสอบ…';
         try {
-          const { data, error } = await sb.auth.signInWithPassword({ email: EMAIL[kind], password: pin });
+          let data = null, error = null;
+          for (const email of ACCOUNTS) {
+            ({ data, error } = await sb.auth.signInWithPassword({ email, password: pin }));
+            if (!error) break;
+            if (!/invalid login/i.test(String(error.message))) throw error;
+          }
           if (error) throw error;
           localStorage.setItem(DEV_KEY, dev);
           device = dev; role = (data.user.app_metadata || {}).role || '';
