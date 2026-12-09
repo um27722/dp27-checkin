@@ -1004,7 +1004,7 @@ $('#wipeBtn').onclick=async()=>{
   if(!(await confirmBox(`ล้างข้อมูลทดสอบทั้งหมด?<br><span style="color:var(--muted);font-size:13px">เช็คอิน ${Object.keys(S.checkins).length} · ทีม ${Object.keys(S.teams).length} · ของขวัญที่จับ ${Object.keys(S.giftOf).length} · รางวัล ${S.winners.length} · walk-in ${WALKINS.length}<br>รายชื่อพนักงานและรายการของขวัญยังอยู่ · <b>ย้อนกลับไม่ได้</b></span>`)))return;
   if(!(await confirmBox('ยืนยันอีกครั้ง — ห้ามกดระหว่างวันงานจริง')))return;
   Object.keys(S.checkins).forEach(id=>wdel('checkins/'+id));Object.keys(S.teams).forEach(id=>wdel('teams/'+id));
-  Object.keys(S.giftOf).forEach(id=>wdel('giftOf/'+id));S.winners.forEach(w=>wdel('winners/'+w._doc));WALKINS.forEach(w=>wdel('walkins/'+w.id));Object.keys(S.seats).filter(id=>/^W/.test(id)||!byId[id]||byId[id].kind==='guest').forEach(id=>{wdel('seats/'+id);delete S.seats[id];});
+  REVEALED.clear();saveRev();SHOWREV=null;curPrize=-1;Object.keys(S.giftOf).forEach(id=>wdel('giftOf/'+id));S.winners.forEach(w=>wdel('winners/'+w._doc));WALKINS.forEach(w=>wdel('walkins/'+w.id));Object.keys(S.seats).filter(id=>/^W/.test(id)||!byId[id]||byId[id].kind==='guest').forEach(id=>{wdel('seats/'+id);delete S.seats[id];});
   S.checkins={};S.teams={};S.giftOf={};S.handed={};S.winners=[];WALKINS=[];buildPeople();selected=null;flashId=null;renderAll();
   toast(`กำลังลบ ${n} รายการ…`);
 };
