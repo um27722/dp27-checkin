@@ -210,6 +210,20 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
 #plist .pz.on{border-color:#d4a017;box-shadow:0 0 0 3px rgba(212,160,23,.25)}#plist .pz.done{opacity:.5}
 #plist .pz .n{font-weight:700;flex:1}#plist .pz .c{font-family:'Kanit',sans-serif;font-size:18px;white-space:nowrap}#plist .pz .m{color:var(--muted);font-size:12px}
 #pTxt{width:100%;min-height:260px;font:15px/1.6 'Sarabun',sans-serif;box-sizing:border-box;padding:10px;border-radius:10px}
+
+.myst{margin:10px auto;width:min(520px,90%);aspect-ratio:16/9;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#d4a017,#f6d365 45%,#d4a017);color:#3b2a00;box-shadow:0 12px 40px rgba(212,160,23,.45);font-family:Kanit,sans-serif}
+.myst .q{font-size:clamp(56px,9vw,110px);line-height:1}.myst .t{font-size:clamp(20px,2.6vw,30px);font-weight:700}
+.myst.shake{animation:shk .12s linear infinite}
+@keyframes shk{0%{transform:rotate(-2deg) scale(1.02)}50%{transform:rotate(2deg) scale(1.04)}100%{transform:rotate(-2deg) scale(1.02)}}
+.revealed{animation:pop .9s cubic-bezier(.2,1.6,.4,1) both;font-family:Kanit,sans-serif;text-align:center}
+@keyframes pop{0%{transform:scale(.2) rotateY(90deg);opacity:0}100%{transform:scale(1) rotateY(0);opacity:1}}
+.revealed .pn{font-size:clamp(40px,6vw,80px);font-weight:800;background:linear-gradient(90deg,#f6d365,#fda085,#f6d365);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 14px rgba(253,160,133,.5))}
+.revealed .pq{font-size:clamp(20px,2.5vw,30px);margin-top:6px}
+.conf{position:absolute;font-size:30px;animation:fall 2.2s ease-in forwards;pointer-events:none}
+@keyframes fall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(520px) rotate(540deg);opacity:0}}
+.pleft{display:inline-block;background:#e8175d;color:#fff;border-radius:999px;padding:2px 14px;font-size:.6em;vertical-align:middle;margin-left:8px}
+#stage:fullscreen{overflow:auto;padding:30px}
 </style>
 </head>
 <body>
@@ -307,6 +321,7 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
         <div id="poolInfo" style="color:var(--muted);font-size:14px;margin:12px 0"></div>
         <label class="k">วิธีสุ่ม</label>
         <div class="seg"><button class="on" data-m="wall">กำแพงชื่อ · แขกกดหยุด</button><button data-m="ball">ลูกปิงปอง</button></div>
+        <button class="btn ghost sm" id="fsBtn" style="width:100%;margin-bottom:10px">🖥 จอเวทีเต็มจอ (ซ่อนรายการรางวัลจากผู้ชม)</button>
         <div id="wallCtl">
           <button class="btn pink" id="drawBtn" style="width:100%">▶ เริ่มวิ่งชื่อ</button>
           <div class="hint">เชิญผู้บริหารหรือแขกขึ้นมากด <b>“หยุด!”</b> ผลขึ้นกับจังหวะที่เขากด ไม่ใช่ทีมงาน</div>
@@ -662,18 +677,26 @@ function renderPool(){
   if(!spinning){$('#drawBtn').disabled=!p.length||!CAN_WRITE;renderWall();}
 }
 function renderWall(msg){
-  const all=inRound(), cb=capped(), prize=esc($('#prize').value.trim()||'รางวัล'), n=all.filter(id=>!cb.has(byId[id].branch)).length;
+  const all=inRound(), cb=capped(), n=all.filter(id=>!cb.has(byId[id].branch)).length, px=curPx();
+  const prize=hidden()?'🎁 รางวัลต่อไป…':esc($('#prize').value.trim()||'รางวัล')+(px&&px.qty>1?`<span class="pleft">เหลือ ${Math.max(0,px.qty-prizeWon(px.name))}/${px.qty}</span>`:'');
+  if(hidden()&&!msg) msg=mysteryHtml();
+  if(!msg&&!running&&px&&SHOWREV===px.name) msg=revealHtml(px);
   $('#stage').innerHTML=`<div class="prize">${prize}</div><div class="round">รอบนี้: ${grp().l}${minY()?` · อายุงาน ${minY()} ปีขึ้นไป`:''}${+$('#cap').value?` · สาขาละไม่เกิน ${+$('#cap').value} รางวัล`:''}</div>
    <div class="legend"><span><i style="background:#2da853"></i>DPharmacy</span><span><i style="background:#fff;border:2px solid #1a75b0"></i>DEAR Hearing</span><span><i style="background:#7b5cd6"></i>แขก</span></div>
    <div class="big" id="big">${msg||`<div class="wn">ในหม้อ ${n} คน</div><div class="ws">ชื่อทุกคนที่มีสิทธิ์รอบนี้อยู่บนจอ — หาชื่อตัวเองเจอไหม?</div>`}</div>
    ${running?'<button class="btn pink stopbtn" id="stopBtn">✋ หยุด!</button>':''}
    <div class="wall" id="wall">${all.map(id=>{const p=byId[id],c=S.checkins[id],out=cb.has(p.branch);return `<span class="chip ${p.kind==='guest'?'gst':p.company==='DEAR Hearing'?'dear':'dpc'} ${out?'out':''}" data-id="${esc(id)}"><b>${bandLabel(c)}</b>${esc((p.nick||'').replace(/^คุณ/,'')||p.name)}${p.nick?' '+esc(p.name.replace(/^(นางสาว|นาย|นาง|Mr\.|Ms\.|Mrs\.|ดร\.|นายแพทย์)\s*/,'').split(' ')[0]):''}</span>`}).join('')||'<div class="empty">ยังไม่มีใครในหม้อรอบนี้</div>'}</div>`;
   const sb=$('#stopBtn'); if(sb) sb.onclick=stopSpin;
+  const rb=$('#revealBtn'); if(rb) rb.onclick=doReveal;
+  if(hidden()) $('#wall').style.visibility='hidden'; 
 }
 function hop(){
   const chips=document.querySelectorAll('#wall .chip:not(.out)'); if(!chips.length) return null;
   document.querySelectorAll('#wall .chip.hot').forEach(x=>x.classList.remove('hot'));
-  const c=chips[Math.floor(Math.random()*chips.length)]; c.classList.add('hot');
+  let c;
+  if(FW){const arr=[...chips];let tot=0;arr.forEach(x=>tot+=FW[x.dataset.id]||1);let r=Math.random()*tot;c=arr[arr.length-1];for(const x of arr){r-=FW[x.dataset.id]||1;if(r<=0){c=x;break;}}}
+  else c=chips[Math.floor(Math.random()*chips.length)];
+  c.classList.add('hot');
   const w=$('#wall'); if(w&&(c.offsetTop<w.scrollTop||c.offsetTop>w.scrollTop+w.clientHeight-30)) w.scrollTop=c.offsetTop-w.clientHeight/2;
   const id=c.dataset.id, p=byId[id];
   $('#big').innerHTML=`<div class="wn">${esc(p.name)}</div><div class="ws">สายรัด ${bandLabel(S.checkins[id])}</div>`;
@@ -691,6 +714,8 @@ document.querySelectorAll('#v-draw .seg button').forEach(b=>b.onclick=()=>{
 });
 $('#drawBtn').onclick=()=>{
   if(!pool().length||spinning) return;
+  if(hidden()){toast('กด “เปิดรางวัล” ก่อน',true);return;}
+  FW=fairWeights(pool()); SHOWREV=null;
   spinning=true; running=true; $('#drawBtn').disabled=true; renderWall();
   timer=setInterval(hop,70);
 };
@@ -717,8 +742,38 @@ $('#ballBtn').onclick=()=>{
   if(capped().has(p.branch)) return say(`${label} สาขาครบโควตาแล้ว`,`${p.branch} ได้รางวัลครบแล้ว — จับลูกใหม่`);
   spinning=true; $('#ballNo').value=''; finish(id);
 };
+$('#fsBtn').onclick=()=>{const st=$('#stage');if(document.fullscreenElement)document.exitFullscreen();else if(st.requestFullscreen)st.requestFullscreen();};
 // ---------- prize list ----------
-let curPrize=-1;
+let curPrize=-1; const REVEALED=new Set();
+try{JSON.parse(sessionStorage.getItem('dp27rev')||'[]').forEach(x=>REVEALED.add(x));}catch(e){}
+const saveRev=()=>{try{sessionStorage.setItem('dp27rev',JSON.stringify([...REVEALED]));}catch(e){}};
+const curPx=()=>{const x=(S.prizes||[])[curPrize];return x&&x.name===$('#prize').value.trim()?x:null;};
+const hidden=()=>{const x=curPx();return !!x&&!REVEALED.has(x.name);};
+function mysteryHtml(){const i=curPrize+1;return `<div class="myst" id="myst"><div class="q">🎁</div><div class="t">รางวัลต่อไป…</div></div>
+  <div class="ws" style="margin-top:8px">${CAN_WRITE?'<button class="btn gold" id="revealBtn" style="font-size:22px;padding:14px 34px">✨ เปิดรางวัล</button>':''}</div>`;}
+function doReveal(){const x=curPx(); if(!x) return; const m=$('#myst'); const b=$('#revealBtn'); if(b) b.disabled=true;
+  if(m){m.classList.add('shake');m.querySelector('.t').textContent='3';}
+  let n=3; const tick=setInterval(()=>{n--; if(m&&n>0) m.querySelector('.t').textContent=String(n);
+    if(n<=0){clearInterval(tick); REVEALED.add(x.name); saveRev(); SHOWREV=x.name; renderPrizes(); renderPool(); confetti();}},800);}
+let SHOWREV=null;
+function revealHtml(x){const left=x.qty-prizeWon(x.name);return `<div class="revealed"><div class="pn">${esc(x.name)}</div><div class="pq">${x.qty>1?`ทั้งหมด ${x.qty} รางวัล · เหลือ ${left}`:'1 รางวัล'} · ${esc((GROUPS.find(g=>g.v===x.group)||GROUPS[0]).l)}${x.minT?` · อายุงาน ${x.minT} ปีขึ้นไป`:''}</div><div class="ws" style="margin-top:10px">กด “เริ่มวิ่งชื่อ” เพื่อจับ</div></div>`;}
+function confetti(){const st=$('#stage'); if(!st) return; st.style.position='relative';
+  for(let i=0;i<40;i++){const e=document.createElement('span');e.className='conf';e.textContent=['🎉','✨','🎊','⭐','💛'][i%5];
+    e.style.left=Math.random()*100+'%';e.style.top='-20px';e.style.animationDelay=(Math.random()*.6)+'s';st.appendChild(e);setTimeout(()=>e.remove(),3000);}}
+// --- fair spread: still random, but units (company / region / branch) already above their fair share get a lower chance
+function fairWeights(ids){
+  const base=Object.keys(S.checkins).map(id=>byId[id]).filter(p=>p&&p.kind==='staff'&&p.draw!==false);
+  const N=base.length||1, units=p=>['c:'+p.company,'r:'+p.company+'|'+regionOf(p),'b:'+bkey(p)];
+  const size={};base.forEach(p=>units(p).forEach(u=>size[u]=(size[u]||0)+1));
+  const wins=S.winners.filter(w=>!w.absent).map(w=>byId[w.id]).filter(p=>p&&p.kind==='staff');
+  const won={};wins.forEach(p=>units(p).forEach(u=>won[u]=(won[u]||0)+1));const K=wins.length;
+  const K_={c:1.2,r:1.5,b:2.5};
+  const w={};ids.forEach(id=>{const p=byId[id];let f=1;
+    if(p.kind==='staff')units(p).forEach(u=>{const exp=K*(size[u]||0)/N, o=(won[u]||0)-exp, k=K_[u[0]];
+      f*= o>0 ? 1/(1+k*o) : 1+Math.min(0.6,-o*0.15*k);});
+    w[id]=f;});
+  return w;}
+let FW=null;
 const prizeWon=name=>S.winners.filter(w=>!w.absent&&w.prize===name).length;
 const GKEY=[[/แขก/,'guest'],[/ทุกคน|all/i,'all'],[/dear/i,'coB'],[/dphar|ดีฟาร์/i,'coA'],[/ไม่รวม\s*pc|core/i,'core'],[/พนักงาน|staff/i,'staff']];
 function parsePrizes(txt){return txt.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const a=l.split(/\s*[|\t]\s*/);const name=a[0];if(!name)return null;
@@ -728,11 +783,13 @@ const prizeTxt=()=>(S.prizes||[]).map(x=>[x.name,x.qty,(GROUPS.find(g=>g.v===x.g
 function renderPrizes(){
   const L=S.prizes||[]; $('#pEdit').style.display=IS_ADMIN?'':'none';
   if(!L.length){$('#plist').innerHTML=`<div class="gsub">ยังไม่มีรายการ${IS_ADMIN?' — กด “แก้รายการ” เพื่อใส่':' — ให้ Admin ใส่รายการ หรือพิมพ์ชื่อรางวัลเองด้านล่าง'}</div>`;return;}
-  $('#plist').innerHTML=L.map((x,i)=>{const w=prizeWon(x.name),d=w>=x.qty;return `<button class="pz${i===curPrize?' on':''}${d?' done':''}" data-pi="${i}"><span style="width:22px;color:var(--muted)">${d?'✓':i+1}</span><span style="flex:1"><span class="n">${esc(x.name)}</span><br><span class="m">${esc((GROUPS.find(g=>g.v===x.group)||GROUPS[0]).l)} · อายุงาน ${x.minT?x.minT+' ปี+':'ไม่จำกัด'}</span></span><span class="c">${w}/${x.qty}</span></button>`;}).join('');
+  $('#plist').innerHTML=L.map((x,i)=>{const w=prizeWon(x.name),d=w>=x.qty;return `<button class="pz${i===curPrize?' on':''}${d?' done':''}" data-pi="${i}"><span style="width:22px;color:var(--muted)">${d?'✓':i+1}</span><span style="flex:1"><span class="n">${esc(x.name)}</span>${REVEALED.has(x.name)||w?'':' <span class="gsub">🔒 ยังไม่เปิด</span>'}<br><span class="m">${esc((GROUPS.find(g=>g.v===x.group)||GROUPS[0]).l)} · อายุงาน ${x.minT?x.minT+' ปี+':'ไม่จำกัด'}</span></span><span class="c">${w}/${x.qty}</span></button>`;}).join('');
   document.querySelectorAll('#plist .pz').forEach(b=>b.onclick=()=>{if(spinning){toast('รอให้รอบนี้จบก่อน',true);return;}selectPrize(+b.dataset.pi);});
 }
 function selectPrize(i){const x=(S.prizes||[])[i];if(!x)return;curPrize=i;$('#prize').value=x.name;$('#group').value=x.group;$('#minT').value=x.minT;syncChips();renderPrizes();renderPool();
-  const left=x.qty-prizeWon(x.name);renderWall(`<div class="wn">${esc(x.name)}</div><div class="ws">${left>0?`จับอีก ${left} รางวัล — กด “เริ่มวิ่งชื่อ”`:'รางวัลนี้ครบแล้ว'}</div>`);}
+  const left=x.qty-prizeWon(x.name);
+  if(!REVEALED.has(x.name)){renderWall();return;}
+  renderWall(`<div class="wn">${esc(x.name)}</div><div class="ws">${left>0?`จับอีก ${left} รางวัล — กด “เริ่มวิ่งชื่อ”`:'รางวัลนี้ครบแล้ว'}</div>`);}
 function afterClaim(){const L=S.prizes||[];const x=L[curPrize];renderPrizes();if(!x||x.name!==($('#prize').value.trim()))return '';
   const left=x.qty-prizeWon(x.name);if(left>0)return `เหลืออีก ${left} รางวัล “${esc(x.name)}” — กด “เริ่มวิ่งชื่อ” ต่อ`;
   const nx=L.findIndex((y,j)=>j!==curPrize&&prizeWon(y.name)<y.qty);if(nx<0)return '🎉 จับครบทุกรางวัลแล้ว!';
@@ -745,7 +802,7 @@ $('#pEdit').onclick=()=>{if(!IS_ADMIN)return;
 
 function finish(id){
   const p=byId[id],c=S.checkins[id],prize=$('#prize').value.trim()||'รางวัล',st=$('#stage');
-  const px=(S.prizes||[])[curPrize],pc=px&&px.name===prize?` <span style="opacity:.8">(${prizeWon(prize)+1}/${px.qty})</span>`:'';
+  const px=(S.prizes||[])[curPrize],pc=px&&px.name===prize&&px.qty>1?` <span class="pleft">ใบที่ ${prizeWon(prize)+1}/${px.qty} · เหลือ ${px.qty-prizeWon(prize)-1}</span>`:'';FW=null;
   st.innerHTML=`<div class="prize">🎉 ${esc(prize)}${pc}</div><div class="round">รอบนี้: ${grp().l}</div><img src="${p.photo}" alt=""><div class="wn">${esc(disp(p))}</div>
   <div class="ws">${esc(p.id)} · ${esc(p.company)}${p.kind==='staff'?' · '+esc(p.branch):''}</div><div style="margin-bottom:16px">${bandHtml(c)}</div>
   <div class="btns" style="justify-content:center"><button class="btn gold" id="claim">✓ ขึ้นรับแล้ว (สายรัดตรง)</button><button class="btn ghost" id="absent">ไม่อยู่ · สละสิทธิ์</button></div>`;
