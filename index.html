@@ -353,7 +353,7 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
   <div class="card noprint" style="margin-bottom:16px">
     <div class="tgrid">
       <div><label class="k">ค้นหาว่าใครนั่งโต๊ะไหน</label><input type="text" id="sQ" placeholder="ชื่อ / ชื่อเล่น / รหัส / สาขา"></div>
-      <div class="sAdm"><label class="k">ที่นั่งต่อโต๊ะ</label><select id="sSize"><option>8</option><option>10</option><option>12</option></select></div>
+      <div class="sAdm"><label class="k">ที่นั่งต่อโต๊ะ</label><select id="sSize"><option>8</option><option>10</option></select></div>
     </div>
     <div class="btns sAdm" style="margin-top:14px">
       <button class="btn pink" id="sPlan">🪑 จัดโต๊ะพนักงานล่วงหน้า</button>
@@ -447,7 +447,7 @@ const NOPHOTO='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns
 
 // ---------- state (mirror of the shared database) ----------
 let PEOPLE=[], byId={}, ROSTER=[], WALKINS=[];
-const SEAT_DEF={size:10};
+const SEAT_DEF={size:8};
 const S={seats:{},seatCfg:{...SEAT_DEF},checkins:{},winners:[],teams:{},teamN:DEFAULT_TEAMS,gifts:DEFAULT_GIFTS.map(g=>({...g})),giftsSaved:false,giftOf:{},handed:{},eventDate:DEFAULT_EVENT,rosterParts:[]};
 const $=s=>document.querySelector(s);
 const fmt=t=>new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
