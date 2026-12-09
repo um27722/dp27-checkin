@@ -362,6 +362,7 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
     <div class="gsub" style="margin-top:8px">ตามผัง Floor Plan: <b>VIP1 = 07, VIP2 = 19</b> (ผู้บริหาร + แขกที่ติ๊ก VIP) · <b>Suppliers</b> 03 12 18 27 30 (แขกได้โต๊ะตอนเช็คอิน) · <b>DPHAR</b> 13 โต๊ะ · <b>DEAR</b> 10 โต๊ะ · <b>ช่าง</b> 11 15 17 · ล้นไป 24 (รวม) → 33 (Stand by) → 36 (ว่าง) — คนสาขาเดียวกันนั่งด้วยกัน<br>Admin: กดชื่อคนเพื่อย้ายโต๊ะ (เช่น ย้ายเข้า VIP)</div>
     <div id="sSum" style="margin-top:8px;font-size:14px"></div>
   </div>
+  <div class="card" style="margin-bottom:16px"><div id="seatMap"></div></div>
   <div id="seats"></div>
 </section>
 
@@ -604,7 +605,7 @@ function renderDetail(flash){
   $('#detail').innerHTML=`<div class="person"><img class="photo" src="${p.photo}" alt=""><div style="flex:1;min-width:220px">
     <h2>${esc(p.name)}</h2>${p.nick?`<div class="nick">“${esc(p.nick)}”</div>`:`<div class="nick" style="color:var(--cyan)">${g?'แขกรับเชิญ'+(p.walkin?' · walk-in':''):''}</div>`}
     <div class="meta"><span>รหัส</span><b>${esc(p.id)}</b>${g?`<span>หน่วยงาน</span><b>${esc(p.company)}</b>`:`<span>บริษัท</span><b style="color:${p.company==='DEAR Hearing'?'var(--dear)':'var(--dp)'}">${esc(p.company)}</b><span>ตำแหน่ง</span><b>${esc(p.position||'-')}</b><span>สาขา</span><b>${esc(p.branch)}</b><span>ประเภท</span><b>${esc(p.type||'พนักงาน')} ${eligNote(p)}</b><span>อายุงาน</span><b>${esc(p.tenure)}${minY()&&p.draw!==false?(tenureOk(p)?`<span class="tbadge ok">ลุ้นรางวัลได้</span>`:`<span class="tbadge no">ยังไม่ถึง ${minY()} ปี</span>`):''}</b>`}</div>
-    ${status}${c&&!flash?tb:''}${giftHtml(p.id,'rg')}</div></div>`;
+    ${status}${c&&!flash?tb:''}${giftHtml(p.id,'rg')}</div></div>${c&&S.seats[p.id]?`<div style="margin-top:14px"><div style="font:700 20px Kanit,sans-serif;margin-bottom:6px">🪑 ${esc(p.nick||p.name)} นั่ง <span class="seatbig">${tLabel(S.seats[p.id])}</span> <span class="gsub">📸 ถ่ายรูปผังนี้ไว้ได้เลย</span></div>${floorSvg(S.seats[p.id])}</div>`:''}`;
   const ok=$('#okBtn'); if(ok) ok.onclick=()=>{
     if(S.checkins[p.id]) return;
     const n=parseInt(($('#bandIn')||{}).value,10);
@@ -985,6 +986,40 @@ const ZONE_OF=t=>{const n=+t;return n<=9?'A':n<=18?'B':n<=27?'C':'D';};
 const zoneOf=t=>TTYPE[t]||'X';
 const tLabel=t=>'โต๊ะ '+t+(FLOOR.V.names[t]?' · '+FLOOR.V.names[t]:'');
 const ALL_T=Array.from({length:36},(_,i)=>String(i+1).padStart(2,'0'));
+// table centres from the floor plan (px in the 2330-wide drawing)
+const TPOS=(()=>{const o={},xs=[[611,765,918],[688,842,995],[611,765,918]],ys=[[305,398,490],[705,797,890]],bx=[0,674];let n=1;
+  const blocks=[[0,0],[1,0],[0,1],[1,1]]; // A,B,C,D : [xBlock,yBlock]
+  for(const [bxI,byI] of blocks)for(let r=0;r<3;r++)for(let c=0;c<3;c++){const x=(bxI&&r===1)?[1208,1362,1515][c]:xs[r][c]+bx[bxI];o[String(n++).padStart(2,'0')]=[x,ys[byI][r]];}
+  return o;})();
+const TCOL={V:'#f2b705',S:'#7fd8c4',P:'#a9cdf6',D:'#f6b896',T:'#d5c4f2',M:'#f6b896',X:'#d9d9d9',E:'#ffffff'};
+function floorSvg(hi,opts={}){
+  const occ=opts.occ||null, sz=S.seatCfg.size;
+  let g='';
+  ALL_T.forEach(t=>{const [x,y]=TPOS[t],z=zoneOf(t),on=t===hi,dim=hi&&!on;
+    const nm=FLOOR.V.names[t]||({S:'SUPP.',P:'DPHAR',D:'DEAR',T:'ช่าง',M:'D+D',X:'STANDBY',E:'EMPTY'})[z];
+    g+=`<g opacity="${dim?.45:1}">${on?`<circle cx="${x}" cy="${y}" r="78" fill="none" stroke="#e8175d" stroke-width="12"><animate attributeName="r" values="66;84;66" dur="1.4s" repeatCount="indefinite"/></circle>`:''}
+    <circle cx="${x}" cy="${y}" r="46" fill="${TCOL[z]}" stroke="${on?'#e8175d':'#33415c'}" stroke-width="${on?8:3}" ${z==='E'?'stroke-dasharray="8 6"':''}/>
+    <text x="${x}" y="${y+4}" text-anchor="middle" font-size="30" font-weight="800" fill="#13213d">${t}</text>
+    <text x="${x}" y="${y+28}" text-anchor="middle" font-size="15" font-weight="700" fill="#13213d">${nm}</text>
+    ${occ?`<text x="${x}" y="${y-24}" text-anchor="middle" font-size="14" fill="#13213d">${(occ[t]||[]).length}/${sz}</text>`:''}</g>`;});
+  const hiTxt=hi?(()=>{const [x,y]=TPOS[hi];const ty=y<600?y+125:y-105;return `<g><rect x="${x-130}" y="${ty-38}" width="260" height="56" rx="14" fill="#e8175d"/><text x="${x}" y="${ty}" text-anchor="middle" font-size="30" font-weight="800" fill="#fff">คุณนั่งโต๊ะ ${hi}</text></g>`;})():'';
+  return `<svg viewBox="125 185 2040 830" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:Kanit,Sarabun,sans-serif;background:#fbf6ea;border-radius:12px">
+  <rect x="135" y="195" width="2015" height="810" fill="#fbf6ea" stroke="#13213d" stroke-width="10"/>
+  <rect x="555" y="250" width="500" height="300" rx="14" fill="#f7e6df" stroke="#e45b7a" stroke-width="3" stroke-dasharray="10 8"/><rect x="1152" y="250" width="500" height="300" rx="14" fill="#e9ecec" stroke="#3e7bd6" stroke-width="3" stroke-dasharray="10 8"/>
+  <rect x="555" y="648" width="500" height="302" rx="14" fill="#e9efe2" stroke="#2ea05a" stroke-width="3" stroke-dasharray="10 8"/><rect x="1152" y="648" width="500" height="302" rx="14" fill="#f2e9ea" stroke="#8a5bd6" stroke-width="3" stroke-dasharray="10 8"/>
+  <rect x="540" y="552" width="1125" height="96" fill="#f2e7c9"/><rect x="1053" y="235" width="99" height="730" fill="#f2e7c9"/>
+  <text x="1102" y="608" text-anchor="middle" font-size="22" font-weight="700" fill="#9a7a2a">WALKWAY</text>
+  <text x="805" y="582" text-anchor="middle" font-size="22" font-weight="800" fill="#e45b7a">ZONE A</text><text x="1400" y="582" text-anchor="middle" font-size="22" font-weight="800" fill="#3e7bd6">ZONE B</text>
+  <text x="805" y="636" text-anchor="middle" font-size="22" font-weight="800" fill="#2ea05a">ZONE C</text><text x="1400" y="636" text-anchor="middle" font-size="22" font-weight="800" fill="#8a5bd6">ZONE D</text>
+  <rect x="160" y="480" width="200" height="240" fill="#fff" stroke="#13213d" stroke-width="5"/><rect x="137" y="460" width="20" height="280" fill="#b82a4c"/>
+  <text x="260" y="595" text-anchor="middle" font-size="36" font-weight="800" fill="#2b2bb8">STAGE</text>
+  <rect x="163" y="225" width="160" height="88" rx="10" fill="#fff" stroke="#13213d" stroke-width="4"/><text x="243" y="300" text-anchor="middle" font-size="14" font-weight="700" fill="#2b2bb8">SOUND &amp; LIGHT</text>
+  <rect x="163" y="810" width="176" height="165" rx="10" fill="#fff" stroke="#13213d" stroke-width="4"/><text x="251" y="898" text-anchor="middle" font-size="24" font-weight="800" fill="#2b2bb8">RAFFLE AREA</text>
+  <rect x="372" y="745" width="168" height="170" rx="10" fill="none" stroke="#2b2bb8" stroke-width="3" stroke-dasharray="8 6"/><text x="456" y="840" text-anchor="middle" font-size="22" font-weight="700" fill="#2b2bb8">ICE BREAKING</text>
+  <rect x="1888" y="217" width="202" height="160" fill="none" stroke="#2b2bb8" stroke-width="3" stroke-dasharray="8 6"/><rect x="1888" y="217" width="202" height="18" fill="#b82a4c"/><text x="1989" y="300" text-anchor="middle" font-size="24" font-weight="700" fill="#2b2bb8">PHOTO BOOTH</text>
+  ${[1,2,3].map((n,i)=>`<rect x="1797" y="${440+i*125}" width="48" height="96" rx="8" fill="#fff" stroke="#13213d" stroke-width="4"/><text x="1821" y="${500+i*125}" text-anchor="middle" font-size="34" font-weight="800" fill="#13213d">${n}</text><rect x="1857" y="${468+i*125}" width="168" height="40" rx="6" fill="#13213d"/><text x="1941" y="${495+i*125}" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">Registration ${n}</text>`).join('')}
+  ${g}${hiTxt}</svg>`;
+}
 function seatOcc(){const o={};Object.entries(S.seats).forEach(([id,t])=>{if(byId[id])(o[t]=o[t]||[]).push(byId[id]);});return o;}
 function firstFree(list){const o=seatOcc(),sz=S.seatCfg.size;return list.find(t=>(o[t]||[]).length<sz)||null;}
 function assignGuestSeat(p){
@@ -1032,6 +1067,8 @@ function renderSeats(){
     if(part) html+=`<div class="zonehd">Zone ${Z}</div><div class="seatgrid">${part}</div>`;
   }
   $('#seats').innerHTML=html||'<div class="card empty">ไม่พบ</div>';
+  const qHit=q?PEOPLE.find(p=>hit(p)&&S.seats[p.id]):null;
+  $('#seatMap').innerHTML=floorSvg(qHit?S.seats[qHit.id]:null,{occ});
   const staff=PEOPLE.filter(p=>p.kind==='staff'), no=staff.filter(p=>!S.seats[p.id]).length, over=ALL_T.filter(t=>(occ[t]||[]).length>sz);
   $('#sSum').innerHTML=`ใช้ ${ALL_T.filter(t=>(occ[t]||[]).length).length}/36 โต๊ะ · มีที่นั่งแล้ว ${Object.values(occ).reduce((a,m)=>a+m.length,0)} คน`+(no?` · <span style="color:var(--amber)">พนักงานยังไม่มีโต๊ะ ${no} คน</span>`:'')+(over.length?` · <span style="color:var(--amber)">เกิน ${sz} คน: โต๊ะ ${over.join(', ')}</span>`:'');
   document.querySelectorAll('.sAdm').forEach(e=>e.style.display=IS_ADMIN?'':'none');
