@@ -205,6 +205,11 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
 .zonehd{margin:18px 0 8px;font-family:'Kanit','Sarabun',sans-serif;font-size:18px}
 .seatbig{display:inline-block;background:#d4a017;color:#fff;border-radius:10px;padding:2px 12px;font-family:'Kanit','Sarabun',sans-serif;font-size:20px;margin-left:4px}
 @media print{header,nav,.themebar,#toast,.view:not(#v-seat),#v-seat .noprint{display:none!important}#v-seat{display:block!important}.stab{border-width:1px}body{background:#fff}}
+
+#plist .pz{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid var(--line,#dde5dd);background:var(--card);color:var(--text);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;font:inherit}
+#plist .pz.on{border-color:#d4a017;box-shadow:0 0 0 3px rgba(212,160,23,.25)}#plist .pz.done{opacity:.5}
+#plist .pz .n{font-weight:700;flex:1}#plist .pz .c{font-family:'Kanit',sans-serif;font-size:18px;white-space:nowrap}#plist .pz .m{color:var(--muted);font-size:12px}
+#pTxt{width:100%;min-height:260px;font:15px/1.6 'Sarabun',sans-serif;box-sizing:border-box;padding:10px;border-radius:10px}
 </style>
 </head>
 <body>
@@ -281,6 +286,11 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
 <section class="view" id="v-draw">
   <div class="grid">
     <div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">🏆 รายการรางวัล</h3><button class="btn ghost sm" id="pEdit">✏️ แก้รายการ</button></div>
+        <div class="gsub" style="margin:4px 0 10px">กดเลือกรางวัลที่จะจับ → ระบบตั้งชื่อรางวัล กลุ่ม และอายุงานให้เอง · จับทีละคน ครบจำนวนแล้วเลื่อนไปรางวัลถัดไปให้</div>
+        <div id="plist"></div>
+      </div>
       <div class="card">
         <label class="k">ชื่อรางวัล</label>
         <input type="text" id="prize" value="รางวัลที่ 1 · ทองคำ 1 สลึง">
@@ -493,7 +503,7 @@ async function initDB(){
   col('seats',s=>{S.seats=Object.fromEntries(s.docs.map(d=>[d.id,String(d.data().t)]));});
   col('giftOf',s=>{S.giftOf={};S.handed={};s.docs.forEach(d=>{const x=d.data();S.giftOf[d.id]=x;if(x.handed)S.handed[d.id]=x.handed;});});
   DB.doc('gifts/stock').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().items)){S.gifts=s.data().items.map(x=>({...x}));S.giftsSaved=true;}else S.giftsSaved=false;scheduleRender();},onErr);
-  DB.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};S.teamN=+c.teamN||DEFAULT_TEAMS;S.seatCfg={...SEAT_DEF,...(c.seat||{})};S.seatZone=c.seatZone||S.seatZone||{};S.eventDate=c.eventDate||DEFAULT_EVENT;buildPeople();if($('#tN'))$('#tN').value=String(S.teamN);if($('#evDate'))$('#evDate').value=S.eventDate;scheduleRender();},onErr);
+  DB.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};S.teamN=+c.teamN||DEFAULT_TEAMS;S.seatCfg={...SEAT_DEF,...(c.seat||{})};S.seatZone=c.seatZone||S.seatZone||{};S.prizes=Array.isArray(c.prizes)?c.prizes:[];S.eventDate=c.eventDate||DEFAULT_EVENT;buildPeople();if($('#tN'))$('#tN').value=String(S.teamN);if($('#evDate'))$('#evDate').value=S.eventDate;scheduleRender();},onErr);
 }
 
 // ---------- helpers ----------
@@ -698,13 +708,40 @@ $('#ballBtn').onclick=()=>{
   if(capped().has(p.branch)) return say(`${label} สาขาครบโควตาแล้ว`,`${p.branch} ได้รางวัลครบแล้ว — จับลูกใหม่`);
   spinning=true; $('#ballNo').value=''; finish(id);
 };
+// ---------- prize list ----------
+let curPrize=-1;
+const prizeWon=name=>S.winners.filter(w=>!w.absent&&w.prize===name).length;
+const GKEY=[[/แขก/,'guest'],[/ทุกคน|all/i,'all'],[/dear/i,'coB'],[/dphar|ดีฟาร์/i,'coA'],[/ไม่รวม\s*pc|core/i,'core'],[/พนักงาน|staff/i,'staff']];
+function parsePrizes(txt){return txt.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const a=l.split(/\s*[|\t]\s*/);const name=a[0];if(!name)return null;
+  const qty=Math.max(1,parseInt(a[1])||1);let group='staff';const g=a[2]||'';for(const [re,v] of GKEY)if(re.test(g)){group=v;break;}
+  const m=parseFloat(a[3]);return {name,qty,group,minT:isNaN(m)?1:m};}).filter(Boolean);}
+const prizeTxt=()=>(S.prizes||[]).map(x=>[x.name,x.qty,(GROUPS.find(g=>g.v===x.group)||GROUPS[0]).l,x.minT].join(' | ')).join('\n');
+function renderPrizes(){
+  const L=S.prizes||[]; $('#pEdit').style.display=IS_ADMIN?'':'none';
+  if(!L.length){$('#plist').innerHTML=`<div class="gsub">ยังไม่มีรายการ${IS_ADMIN?' — กด “แก้รายการ” เพื่อใส่':' — ให้ Admin ใส่รายการ หรือพิมพ์ชื่อรางวัลเองด้านล่าง'}</div>`;return;}
+  $('#plist').innerHTML=L.map((x,i)=>{const w=prizeWon(x.name),d=w>=x.qty;return `<button class="pz${i===curPrize?' on':''}${d?' done':''}" data-pi="${i}"><span style="width:22px;color:var(--muted)">${d?'✓':i+1}</span><span style="flex:1"><span class="n">${esc(x.name)}</span><br><span class="m">${esc((GROUPS.find(g=>g.v===x.group)||GROUPS[0]).l)} · อายุงาน ${x.minT?x.minT+' ปี+':'ไม่จำกัด'}</span></span><span class="c">${w}/${x.qty}</span></button>`;}).join('');
+  document.querySelectorAll('#plist .pz').forEach(b=>b.onclick=()=>{if(spinning){toast('รอให้รอบนี้จบก่อน',true);return;}selectPrize(+b.dataset.pi);});
+}
+function selectPrize(i){const x=(S.prizes||[])[i];if(!x)return;curPrize=i;$('#prize').value=x.name;$('#group').value=x.group;$('#minT').value=x.minT;syncChips();renderPrizes();renderPool();
+  const left=x.qty-prizeWon(x.name);renderWall(`<div class="wn">${esc(x.name)}</div><div class="ws">${left>0?`จับอีก ${left} รางวัล — กด “เริ่มวิ่งชื่อ”`:'รางวัลนี้ครบแล้ว'}</div>`);}
+function afterClaim(){const L=S.prizes||[];const x=L[curPrize];renderPrizes();if(!x||x.name!==($('#prize').value.trim()))return '';
+  const left=x.qty-prizeWon(x.name);if(left>0)return `เหลืออีก ${left} รางวัล “${esc(x.name)}” — กด “เริ่มวิ่งชื่อ” ต่อ`;
+  const nx=L.findIndex((y,j)=>j!==curPrize&&prizeWon(y.name)<y.qty);if(nx<0)return '🎉 จับครบทุกรางวัลแล้ว!';
+  setTimeout(()=>selectPrize(nx),2500);return `ครบ ${x.qty} รางวัลแล้ว → ถัดไป: “${esc(L[nx].name)}”`;}
+$('#pEdit').onclick=()=>{if(!IS_ADMIN)return;
+  $('#mText').innerHTML=`<h3 style="color:var(--text)">รายการรางวัล Lucky Draw</h3><div class="gsub" style="margin-bottom:8px">บรรทัดละ 1 รางวัล เรียงตามลำดับที่จะจับ (รางวัลใหญ่ไว้ท้าย)<br>รูปแบบ: <b>ชื่อรางวัล | จำนวน | กลุ่ม | อายุงานขั้นต่ำ(ปี)</b> · กลุ่ม: พนักงาน / DPharmacy / DEAR / แขก / ทุกคน · วางจาก Excel ได้</div><textarea id="pTxt" placeholder="บัตรกำนัล 500 บาท | 20 | พนักงาน | 1&#10;หม้อทอดไร้น้ำมัน | 5 | พนักงาน | 1&#10;ทองคำ 1 สลึง | 1 | พนักงาน | 3">${esc(prizeTxt())}</textarea>`;
+  $('#modal').classList.add('on');
+  $('#mOk').onclick=()=>{const L=parsePrizes($('#pTxt').value);$('#modal').classList.remove('on');S.prizes=L;wmerge('config/main',{prizes:L});curPrize=-1;renderPrizes();toast(`บันทึก ${L.length} รางวัล`);};
+  $('#mNo').onclick=()=>$('#modal').classList.remove('on');};
+
 function finish(id){
   const p=byId[id],c=S.checkins[id],prize=$('#prize').value.trim()||'รางวัล',st=$('#stage');
-  st.innerHTML=`<div class="prize">🎉 ${esc(prize)}</div><div class="round">รอบนี้: ${grp().l}</div><img src="${p.photo}" alt=""><div class="wn">${esc(disp(p))}</div>
+  const px=(S.prizes||[])[curPrize],pc=px&&px.name===prize?` <span style="opacity:.8">(${prizeWon(prize)+1}/${px.qty})</span>`:'';
+  st.innerHTML=`<div class="prize">🎉 ${esc(prize)}${pc}</div><div class="round">รอบนี้: ${grp().l}</div><img src="${p.photo}" alt=""><div class="wn">${esc(disp(p))}</div>
   <div class="ws">${esc(p.id)} · ${esc(p.company)}${p.kind==='staff'?' · '+esc(p.branch):''}</div><div style="margin-bottom:16px">${bandHtml(c)}</div>
   <div class="btns" style="justify-content:center"><button class="btn gold" id="claim">✓ ขึ้นรับแล้ว (สายรัดตรง)</button><button class="btn ghost" id="absent">ไม่อยู่ · สละสิทธิ์</button></div>`;
   const rec=extra=>{const doc='w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const r={id,prize,at:Date.now(),by:ME||'',...extra};S.winners.push({_doc:doc,...r});wset('winners/'+doc,r);};
-  $('#claim').onclick=()=>{rec({});spinning=false;renderWinners();renderStats();renderPool();renderWall(`<div class="wn" style="color:var(--green)">✓ ${esc(p.nick||p.name)} ได้ ${esc(prize)}</div><div class="ws">เปลี่ยนชื่อรางวัล / กลุ่ม แล้วสุ่มต่อได้เลย</div>`);};
+  $('#claim').onclick=()=>{rec({});spinning=false;renderWinners();renderStats();renderPool();const nx=afterClaim();renderWall(`<div class="wn" style="color:var(--green)">✓ ${esc(p.nick||p.name)} ได้ ${esc(prize)}</div><div class="ws">${nx||'เปลี่ยนชื่อรางวัล / กลุ่ม แล้วสุ่มต่อได้เลย'}</div>`);};
   $('#absent').onclick=()=>{rec({prize:'(ไม่อยู่ — สละสิทธิ์)',absent:true});spinning=false;renderWinners();renderPool();renderWall(`<div class="wn" style="color:var(--amber)">${esc(p.nick||p.name)} ไม่อยู่ — สละสิทธิ์</div><div class="ws">${mode==='wall'?'กด “เริ่มวิ่งชื่อ” แล้วให้แขกกดหยุดอีกครั้ง':'จับลูกปิงปองใหม่'}</div>`);};
 }
 function renderWinners(){
@@ -997,7 +1034,7 @@ $('#sPlan').onclick=async()=>{if(!IS_ADMIN)return;
 $('#sPrint').onclick=()=>{$('#sQ').value='';renderSeats();window.print();};
 
 // draw only the open tab (+ light shared bits); other tabs redraw when opened
-const VIEW_R={seat:()=>renderSeats(),rec:()=>{renderStation();renderResults();renderDetail();renderRecent();},gift:()=>renderGifts(),team:()=>renderTeams(),draw:()=>{renderPool();renderWinners();},list:()=>renderList(),admin:()=>renderAdmin()};
+const VIEW_R={seat:()=>renderSeats(),rec:()=>{renderStation();renderResults();renderDetail();renderRecent();},gift:()=>renderGifts(),team:()=>renderTeams(),draw:()=>{renderPrizes();renderPool();renderWinners();},list:()=>renderList(),admin:()=>renderAdmin()};
 function curView(){const v=document.querySelector('.view.on');return v?v.id.slice(2):'rec';}
 function renderAll(){renderSync();renderLayout();renderStats();(VIEW_R[curView()]||(()=>{}))();}
 function renderEverything(){renderSync();renderLayout();renderStats();Object.values(VIEW_R).forEach(f=>f());}
