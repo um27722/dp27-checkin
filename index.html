@@ -1022,9 +1022,9 @@ function floorSvg(hi,opts={}){
     const nm=FLOOR.V.names[t]||({S:'SUPP.',P:'DPHAR',D:'DEAR',T:'ช่าง',M:'D+D',X:'STANDBY',E:'EMPTY'})[z];
     g+=`<g opacity="${dim?.45:1}">${on?`<circle cx="${x}" cy="${y}" r="78" fill="none" stroke="#e8175d" stroke-width="12"><animate attributeName="r" values="66;84;66" dur="1.4s" repeatCount="indefinite"/></circle>`:''}
     <circle cx="${x}" cy="${y}" r="46" fill="${TCOL[z]}" stroke="${on?'#e8175d':'#33415c'}" stroke-width="${on?8:3}" ${z==='E'?'stroke-dasharray="8 6"':''}/>
-    <text x="${x}" y="${y+4}" text-anchor="middle" font-size="30" font-weight="800" fill="#13213d">${t}</text>
-    <text x="${x}" y="${y+28}" text-anchor="middle" font-size="15" font-weight="700" fill="#13213d">${nm}</text>
-    ${occ&&(occ[t]||[]).length?`<text x="${x}" y="${y-56}" text-anchor="middle" font-size="17" font-weight="700" fill="#13213d">${esc(tableRegion(occ[t]).slice(0,2).map(REG_SHORT).join('+'))}</text><text x="${x}" y="${y-24}" text-anchor="middle" font-size="14" fill="#13213d">${(occ[t]||[]).length}/${sz}</text>`:''}</g>`;});
+    <text x="${x}" y="${y+2}" text-anchor="middle" font-size="30" font-weight="800" fill="#13213d">${t}</text>
+    <text x="${x}" y="${y+26}" text-anchor="middle" font-size="${occ&&(occ[t]||[]).length?13:15}" font-weight="700" fill="#13213d">${occ&&(occ[t]||[]).length&&!['V','S','T'].includes(z)?esc(REG_SHORT(tableRegion(occ[t])[0])):nm}</text>
+    ${occ&&(occ[t]||[]).length?`<text x="${x}" y="${y-53}" text-anchor="middle" font-size="14" font-weight="600" fill="#5a6478">${(occ[t]||[]).length}/${sz}</text>`:''}</g>`;});
   const hiTxt=hi?(()=>{const [x,y]=TPOS[hi];const ty=y<600?y+125:y-105;return `<g><rect x="${x-130}" y="${ty-38}" width="260" height="56" rx="14" fill="#e8175d"/><text x="${x}" y="${ty}" text-anchor="middle" font-size="30" font-weight="800" fill="#fff">คุณนั่งโต๊ะ ${hi}</text></g>`;})():'';
   return `<svg viewBox="125 185 2040 830" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:Kanit,Sarabun,sans-serif;background:#fbf6ea;border-radius:12px">
   <rect x="135" y="195" width="2015" height="810" fill="#fbf6ea" stroke="#13213d" stroke-width="10"/>
@@ -1060,13 +1060,33 @@ function planSeats(){
   staff.filter(isExec).forEach(p=>put(p.id,vipPref(p).find(t=>(cnt[t]||0)<sz)||'33'));
   staff.filter(p=>!isExec(p)&&FLOOR.V.t.includes(S.seats[p.id]||'')).forEach(p=>{const keep=S.seats[p.id];put(p.id,(cnt[keep]||0)<sz?keep:(FLOOR.V.t.find(t=>(cnt[t]||0)<sz)||'33'));});
   const groups=[['P',p=>!isTech(p)&&p.company!=='DEAR Hearing'],['D',p=>!isTech(p)&&p.company==='DEAR Hearing'],['T',p=>isTech(p)]];
+  // pack: whole branches per table; big branches split evenly (never 1 person alone) into neighbouring tables
+  function packGroup(ppl){
+    const rg={},br={};ppl.forEach(p=>{const k=bkey(p);(br[k]=br[k]||[]).push(p);rg[k]=Math.min(rg[k]??99,regionRank(p));});
+    Object.values(br).forEach(m=>m.sort((a,b)=>String(a.branch).localeCompare(String(b.branch),'th')||String(a.id).localeCompare(String(b.id))));
+    const keys=Object.keys(br).sort((a,b)=>rg[a]-rg[b]||br[b].length-br[a].length||a.localeCompare(b,'th'));
+    const pieces=[];
+    keys.forEach(k=>{const m=br[k],n=m.length,parts=Math.ceil(n/sz);let i=0;
+      for(let q=0;q<parts;q++){const take=Math.floor(n/parts)+(q<n%parts?1:0);pieces.push({k,r:rg[k],m:m.slice(i,i+take)});i+=take;}});
+    const bins=[];let cur=null;const used=new Set();
+    pieces.forEach((pc,idx)=>{if(used.has(idx))return;
+      if(cur&&cur.n+pc.m.length<=sz){cur.items.push(pc);cur.n+=pc.m.length;used.add(idx);return;}
+      // top up the current table with small later pieces from the same region before moving on
+      if(cur){for(let j=idx+1;j<pieces.length&&cur.n<sz;j++){const q=pieces[j];if(used.has(j)||q.r!==pc.r)continue;
+        const sib=pieces.filter((x,y)=>x.k===q.k&&y!==j).length;if(sib)continue; // only whole small branches
+        if(cur.n+q.m.length<=sz){cur.items.push(q);cur.n+=q.m.length;used.add(j);}}}
+      cur={items:[pc],n:pc.m.length};bins.push(cur);used.add(idx);});
+    // merge neighbouring half-empty tables (e.g. small regions)
+    for(let b=0;b<bins.length-1;b++){if(bins[b].n+bins[b+1].n<=sz){bins[b].items.push(...bins[b+1].items);bins[b].n+=bins[b+1].n;bins.splice(b+1,1);b--;}}
+    return bins.map(b=>b.items.flatMap(x=>x.m));
+  }
+  const OVER=[...FLOOR.M.t,...FLOOR.X.t,...FLOOR.E.t];
   for(const [z,f] of groups){
-    const ppl=staff.filter(p=>!plan[p.id]&&f(p));
-    // order: region → branch (bigger first) → id, then fill tables in floor order
-    const bc={};ppl.forEach(p=>bc[bkey(p)]=(bc[bkey(p)]||0)+1);
-    ppl.sort((a,b)=>regionRank(a)-regionRank(b)||bc[bkey(b)]-bc[bkey(a)]||String(bkey(a)).localeCompare(String(bkey(b)),'th')||String(a.branch).localeCompare(String(b.branch),'th')||String(a.id).localeCompare(String(b.id)));
-    const tables=[...FLOOR[z].t,...FLOOR.M.t,...FLOOR.X.t,...FLOOR.E.t];
-    for(const p of ppl){const t=tables.find(t=>(cnt[t]||0)<sz)||'36';put(p.id,t);}
+    const bins=packGroup(staff.filter(p=>!plan[p.id]&&f(p)));
+    const tables=[...FLOOR[z].t,...OVER];
+    for(const b of bins){let t=tables.find(t=>!(cnt[t]||0));
+      if(!t) t=tables.find(t=>(cnt[t]||0)+b.length<=sz)||'36';
+      b.forEach(p=>put(p.id,t));}
   }
   let w=0; staff.forEach(p=>{const t=plan[p.id];if(t&&S.seats[p.id]!==t){S.seats[p.id]=t;wset('seats/'+p.id,{t});w++;}});
   Object.keys(S.seats).forEach(id=>{const p=byId[id];if(!p||(p.kind==='staff'&&!plan[id])){delete S.seats[id];wdel('seats/'+id);w++;}});
