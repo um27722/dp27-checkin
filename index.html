@@ -1081,7 +1081,7 @@ function planSeats(){
     return bins.map(b=>b.items.flatMap(x=>x.m));
   }
   // table order = physical neighbours, so a split branch lands on tables next to each other
-  const ORDER={P:[...FLOOR.P.t,'33','36','24'],D:['01','02','08','09','10','16','22','23','24','31','32','33','36'],T:[...FLOOR.T.t,'33','36','24']};
+  const ORDER={P:[...FLOOR.P.t,'33','36','24'],D:['01','02','08','09','10','22','23','24','31','32','16','33','36'],T:[...FLOOR.T.t,'33','36','24']};
   for(const [z,f] of groups){
     const bins=packGroup(staff.filter(p=>!plan[p.id]&&f(p)));
     const tables=ORDER[z];
