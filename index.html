@@ -982,6 +982,26 @@ const FLOOR={
   E:{l:'โต๊ะว่าง (สำรอง)',t:['36']},
 };
 const TTYPE={};Object.entries(FLOOR).forEach(([k,v])=>v.t.forEach(t=>TTYPE[t]=k));
+// regions (seat people from the same area together)
+const REG_DP=[
+  ['สำนักงานใหญ่',/^สำนักงานใหญ่|^ถนนสุโขทัย/],
+  ['ชลบุรี (ในเมือง)',/บางแสน|อ่างศิลา|รพ\.?ชลบุรี|นาป่า|พระยาสัจจา|บางทราย|อมตะ|บ้านสวน|เกาะโพธิ์/],
+  ['ชลบุรี (ต่างอำเภอ)',/ศรีราชา|สหพัฒน์|พญาไท|พัทยา|เทพประสิทธิ์|สัตหีบ|บ้านบึง|พนัสนิคม|พานทอง|บ้านเก่า|บ่อทอง/],
+  ['ภาคตะวันออก',/ระยอง|ปลวกแดง|ฉะเชิงเทรา|บางคล้า|ท่าสะอ้าน|ปราจีน/],
+];
+const REG_DE=[
+  ['สำนักงานใหญ่',/Sukhothai/i],
+  ['กรุงเทพฯ',/Paradise|Bon Marc|Rama 3|Rattanathibet|Bangkae|^Bangkok/i],
+  ['ภาคตะวันออก',/Chonburi|Pattaya|Rayong|Chanthaburi/i],
+  ['ภาคกลาง / เหนือ',/Nakornsawan|Huahin|Phitsanulok|Chiangmai|Chiang/i],
+  ['ภาคอีสาน',/Ubon|Udon|Korat|Khonkaen|Northeast/i],
+  ['ภาคใต้',/Surat|Phuket|Nakornsri|Hadyai|South/i],
+];
+function regionOf(p){if(!p||p.kind==='guest'||p.branch==='แขก')return 'แขก';if(isExec(p))return 'VIP';if(isTech(p))return 'ทีมช่าง';
+  const L=p.company==='DEAR Hearing'?REG_DE:REG_DP;const i=L.findIndex(([,re])=>re.test(p.branch||''));return i<0?'อื่นๆ':L[i][0];}
+function regionRank(p){const L=p.company==='DEAR Hearing'?REG_DE:REG_DP;const i=L.findIndex(([,re])=>re.test(p.branch||''));return i<0?L.length:i;}
+const REG_SHORT=r=>({'สำนักงานใหญ่':'สนญ.','ชลบุรี (ในเมือง)':'เมืองชล','ชลบุรี (ต่างอำเภอ)':'จ.ชลบุรี','ภาคตะวันออก':'ตะวันออก','กรุงเทพฯ':'กทม.','ภาคกลาง / เหนือ':'กลาง/เหนือ','ภาคอีสาน':'อีสาน','ภาคใต้':'ใต้'})[r]||r;
+function tableRegion(m){const c={};m.forEach(p=>{const r=regionOf(p);c[r]=(c[r]||0)+1;});return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);}
 const ZONE_OF=t=>{const n=+t;return n<=9?'A':n<=18?'B':n<=27?'C':'D';};
 const zoneOf=t=>TTYPE[t]||'X';
 const tLabel=t=>'โต๊ะ '+t+(FLOOR.V.names[t]?' · '+FLOOR.V.names[t]:'');
@@ -1001,7 +1021,7 @@ function floorSvg(hi,opts={}){
     <circle cx="${x}" cy="${y}" r="46" fill="${TCOL[z]}" stroke="${on?'#e8175d':'#33415c'}" stroke-width="${on?8:3}" ${z==='E'?'stroke-dasharray="8 6"':''}/>
     <text x="${x}" y="${y+4}" text-anchor="middle" font-size="30" font-weight="800" fill="#13213d">${t}</text>
     <text x="${x}" y="${y+28}" text-anchor="middle" font-size="15" font-weight="700" fill="#13213d">${nm}</text>
-    ${occ?`<text x="${x}" y="${y-24}" text-anchor="middle" font-size="14" fill="#13213d">${(occ[t]||[]).length}/${sz}</text>`:''}</g>`;});
+    ${occ&&(occ[t]||[]).length?`<text x="${x}" y="${y-56}" text-anchor="middle" font-size="17" font-weight="700" fill="#13213d">${esc(tableRegion(occ[t]).slice(0,2).map(REG_SHORT).join('+'))}</text><text x="${x}" y="${y-24}" text-anchor="middle" font-size="14" fill="#13213d">${(occ[t]||[]).length}/${sz}</text>`:''}</g>`;});
   const hiTxt=hi?(()=>{const [x,y]=TPOS[hi];const ty=y<600?y+125:y-105;return `<g><rect x="${x-130}" y="${ty-38}" width="260" height="56" rx="14" fill="#e8175d"/><text x="${x}" y="${ty}" text-anchor="middle" font-size="30" font-weight="800" fill="#fff">คุณนั่งโต๊ะ ${hi}</text></g>`;})():'';
   return `<svg viewBox="125 185 2040 830" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:Kanit,Sarabun,sans-serif;background:#fbf6ea;border-radius:12px">
   <rect x="135" y="195" width="2015" height="810" fill="#fbf6ea" stroke="#13213d" stroke-width="10"/>
@@ -1037,16 +1057,12 @@ function planSeats(){
     if(keep&&FLOOR.V.t.includes(keep)&&(cnt[keep]||0)<sz)put(p.id,keep);else put(p.id,FLOOR.V.t.find(t=>(cnt[t]||0)<sz)||'33');});
   const groups=[['P',p=>!isTech(p)&&p.company!=='DEAR Hearing'],['D',p=>!isTech(p)&&p.company==='DEAR Hearing'],['T',p=>isTech(p)]];
   for(const [z,f] of groups){
-    const ppl=staff.filter(p=>!plan[p.id]&&f(p)), by={};
-    ppl.forEach(p=>(by[p.branch||'-']=by[p.branch||'-']||[]).push(p));
-    const brs=Object.entries(by).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'th'));
-    const bins=[];
-    for(const [,m] of brs){m.sort((a,b)=>String(a.id).localeCompare(String(b.id)));let i=0;for(;m.length-i>=sz;i+=sz)bins.push(m.slice(i,i+sz));const r=m.slice(i);if(!r.length)continue;
-      const b=bins.find(x=>x.partial&&x.length+r.length<=sz);if(b)b.push(...r);else{const nb=[...r];nb.partial=true;bins.push(nb);}}
+    const ppl=staff.filter(p=>!plan[p.id]&&f(p));
+    // order: region → branch (bigger first) → id, then fill tables in floor order
+    const bc={};ppl.forEach(p=>bc[p.branch]=(bc[p.branch]||0)+1);
+    ppl.sort((a,b)=>regionRank(a)-regionRank(b)||bc[b.branch]-bc[a.branch]||String(a.branch).localeCompare(String(b.branch),'th')||String(a.id).localeCompare(String(b.id)));
     const tables=[...FLOOR[z].t,...FLOOR.M.t,...FLOOR.X.t,...FLOOR.E.t];
-    for(const b of bins){let rest=[...b];
-      while(rest.length){const t=tables.find(t=>(cnt[t]||0)<sz);if(!t){rest.forEach(p=>put(p.id,'36'));break;}
-        const room=sz-(cnt[t]||0);rest.splice(0,room).forEach(p=>put(p.id,t));}}
+    for(const p of ppl){const t=tables.find(t=>(cnt[t]||0)<sz)||'36';put(p.id,t);}
   }
   let w=0; staff.forEach(p=>{const t=plan[p.id];if(t&&S.seats[p.id]!==t){S.seats[p.id]=t;wset('seats/'+p.id,{t});w++;}});
   Object.keys(S.seats).forEach(id=>{const p=byId[id];if(!p||(p.kind==='staff'&&!plan[id])){delete S.seats[id];wdel('seats/'+id);w++;}});
@@ -1063,7 +1079,8 @@ function renderSeats(){
     ts.forEach(t=>{const z=zoneOf(t),m=(occ[t]||[]).slice().sort((a,b)=>String(a.branch).localeCompare(String(b.branch),'th'));
       if(q&&!m.some(hit))return;
       const inN=m.filter(p=>S.checkins[p.id]).length;
-      part+=`<div class="stab ${ZCLS[z]}${m.length>sz?' full':''}"><h4>${tLabel(t)}<small>${FLOOR[z].l} · มาแล้ว ${inN}/${m.length} · ${m.length}/${sz}</small></h4>${m.map(p=>`<div class="sp${S.checkins[p.id]?' in':''}" data-sid="${esc(p.id)}" ${q&&hit(p)?'style="background:rgba(255,200,0,.35);border-radius:6px"':''}><span class="ck">${S.checkins[p.id]?'✓':''}</span>${esc((p.nick?p.nick+' · ':'')+p.name)}<span class="br">${p.kind==='guest'?esc(p.company||'แขก'):esc(p.branch)}</span></div>`).join('')||'<div class="gsub">ว่าง</div>'}</div>`;});
+      const rg=tableRegion(m).slice(0,2).join(' + ');
+      part+=`<div class="stab ${ZCLS[z]}${m.length>sz?' full':''}"><h4>${tLabel(t)}<small>${FLOOR[z].l}${rg?' · <b>'+esc(rg)+'</b>':''} · มาแล้ว ${inN}/${m.length} · ${m.length}/${sz}</small></h4>${m.map(p=>`<div class="sp${S.checkins[p.id]?' in':''}" data-sid="${esc(p.id)}" ${q&&hit(p)?'style="background:rgba(255,200,0,.35);border-radius:6px"':''}><span class="ck">${S.checkins[p.id]?'✓':''}</span>${esc((p.nick?p.nick+' · ':'')+p.name)}<span class="br">${p.kind==='guest'?esc(p.company||'แขก'):esc(p.branch)}</span></div>`).join('')||'<div class="gsub">ว่าง</div>'}</div>`;});
     if(part) html+=`<div class="zonehd">Zone ${Z}</div><div class="seatgrid">${part}</div>`;
   }
   $('#seats').innerHTML=html||'<div class="card empty">ไม่พบ</div>';
