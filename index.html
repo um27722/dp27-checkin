@@ -969,8 +969,8 @@ $('#impFile').onchange=async e=>{
 };
 
 // ---------- seating (floor plan 9 Dec: 36 tables × 10) ----------
-const isTech=p=>/^(ช่าง|ผู้ช่วยช่าง)/.test(p.position||'')||/^CT-/.test(p.id||'');
-const isExec=p=>p.type==='ผู้บริหาร';
+const isTech=p=>/^(ช่าง|ผู้ช่วยช่าง|ทีมช่าง)/.test(p.position||'')||/^CT-/.test(p.id||'');
+const isExec=p=>['ผู้บริหาร','VIP','แขก VIP'].includes(p.type);
 const FLOOR={
   V:{l:'VIP',t:['07','19'],names:{'07':'VIP1','19':'VIP2'}},
   S:{l:'Suppliers / แขก',t:['03','12','18','27','30']},
