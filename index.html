@@ -984,9 +984,9 @@ const FLOOR={
 const TTYPE={};Object.entries(FLOOR).forEach(([k,v])=>v.t.forEach(t=>TTYPE[t]=k));
 // regions (seat people from the same area together)
 const REG_DP=[
-  ['สำนักงานใหญ่',/^สำนักงานใหญ่|^ถนนสุโขทัย/],
-  ['ชลบุรี (ในเมือง)',/บางแสน|อ่างศิลา|รพ\.?ชลบุรี|นาป่า|พระยาสัจจา|บางทราย|อมตะ|บ้านสวน|เกาะโพธิ์/],
-  ['ชลบุรี (ต่างอำเภอ)',/ศรีราชา|สหพัฒน์|พญาไท|พัทยา|เทพประสิทธิ์|สัตหีบ|บ้านบึง|พนัสนิคม|พานทอง|บ้านเก่า|บ่อทอง/],
+  ['สำนักงานใหญ่',/^สำนักงานใหญ่/],
+  ['ชลบุรี (ในเมือง)',/บางแสน|อ่างศิลา|รพ\.?ชลบุรี|นาป่า|พระยาสัจจา|บางทราย|อมตะ|บ้านสวน|พญาไท/],
+  ['ชลบุรี (ต่างอำเภอ)',/ศรีราชา|สหพัฒน์|พัทยา|เทพประสิทธิ์|สัตหีบ|บ้านบึง|พนัสนิคม|พานทอง|บ้านเก่า|บ่อทอง|เกาะโพธิ์|ถนนสุโขทัย/],
   ['ภาคตะวันออก',/ระยอง|ปลวกแดง|ฉะเชิงเทรา|บางคล้า|ท่าสะอ้าน|ปราจีน/],
 ];
 const REG_DE=[
@@ -999,6 +999,9 @@ const REG_DE=[
 ];
 function regionOf(p){if(!p||p.kind==='guest'||p.branch==='แขก')return 'แขก';if(isExec(p))return 'VIP';if(isTech(p))return 'ทีมช่าง';
   const L=p.company==='DEAR Hearing'?REG_DE:REG_DP;const i=L.findIndex(([,re])=>re.test(p.branch||''));return i<0?'อื่นๆ':L[i][0];}
+// branches that should sit together (same seating key)
+const SEAT_WITH={'ถนนสุโขทัย':'หน้า รพ.บ่อทอง','หน้ารพ.พญาไท':'หน้า รพ.พญาไท'};
+const bkey=p=>SEAT_WITH[p.branch]||p.branch;
 function regionRank(p){const L=p.company==='DEAR Hearing'?REG_DE:REG_DP;const i=L.findIndex(([,re])=>re.test(p.branch||''));return i<0?L.length:i;}
 const REG_SHORT=r=>({'สำนักงานใหญ่':'สนญ.','ชลบุรี (ในเมือง)':'เมืองชล','ชลบุรี (ต่างอำเภอ)':'จ.ชลบุรี','ภาคตะวันออก':'ตะวันออก','กรุงเทพฯ':'กทม.','ภาคกลาง / เหนือ':'กลาง/เหนือ','ภาคอีสาน':'อีสาน','ภาคใต้':'ใต้'})[r]||r;
 function tableRegion(m){const c={};m.forEach(p=>{const r=regionOf(p);c[r]=(c[r]||0)+1;});return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);}
@@ -1053,14 +1056,15 @@ function planSeats(){
   // keep guests already seated
   Object.entries(S.seats).forEach(([id,t])=>{const p=byId[id];if(p&&p.kind==='guest')cnt[t]=(cnt[t]||0)+1;});
   // VIP: executives + anyone Admin moved to a VIP table
-  staff.filter(p=>isExec(p)||FLOOR.V.t.includes(S.seats[p.id]||'')).forEach(p=>{const keep=S.seats[p.id];
-    if(keep&&FLOOR.V.t.includes(keep)&&(cnt[keep]||0)<sz)put(p.id,keep);else put(p.id,FLOOR.V.t.find(t=>(cnt[t]||0)<sz)||'33');});
+  const vipPref=p=>p.type==='ผู้บริหาร'?['07','19']:['19','07'];
+  staff.filter(isExec).forEach(p=>put(p.id,vipPref(p).find(t=>(cnt[t]||0)<sz)||'33'));
+  staff.filter(p=>!isExec(p)&&FLOOR.V.t.includes(S.seats[p.id]||'')).forEach(p=>{const keep=S.seats[p.id];put(p.id,(cnt[keep]||0)<sz?keep:(FLOOR.V.t.find(t=>(cnt[t]||0)<sz)||'33'));});
   const groups=[['P',p=>!isTech(p)&&p.company!=='DEAR Hearing'],['D',p=>!isTech(p)&&p.company==='DEAR Hearing'],['T',p=>isTech(p)]];
   for(const [z,f] of groups){
     const ppl=staff.filter(p=>!plan[p.id]&&f(p));
     // order: region → branch (bigger first) → id, then fill tables in floor order
-    const bc={};ppl.forEach(p=>bc[p.branch]=(bc[p.branch]||0)+1);
-    ppl.sort((a,b)=>regionRank(a)-regionRank(b)||bc[b.branch]-bc[a.branch]||String(a.branch).localeCompare(String(b.branch),'th')||String(a.id).localeCompare(String(b.id)));
+    const bc={};ppl.forEach(p=>bc[bkey(p)]=(bc[bkey(p)]||0)+1);
+    ppl.sort((a,b)=>regionRank(a)-regionRank(b)||bc[bkey(b)]-bc[bkey(a)]||String(bkey(a)).localeCompare(String(bkey(b)),'th')||String(a.branch).localeCompare(String(b.branch),'th')||String(a.id).localeCompare(String(b.id)));
     const tables=[...FLOOR[z].t,...FLOOR.M.t,...FLOOR.X.t,...FLOOR.E.t];
     for(const p of ppl){const t=tables.find(t=>(cnt[t]||0)<sz)||'36';put(p.id,t);}
   }
