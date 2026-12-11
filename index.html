@@ -285,6 +285,7 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
       <div style="overflow-x:auto"><table><thead><tr><th>รหัส</th><th style="width:55%">ของ</th><th>จำนวน</th><th>แจกแล้ว</th><th>เหลือ</th><th></th></tr></thead><tbody id="giftRows"></tbody></table></div>
       <div class="btns" style="margin-top:10px"><button class="btn ghost sm" id="gAdd">+ เพิ่มของ</button><button class="btn pink sm" id="gSave">บันทึกรายการนี้</button></div>
       <div id="giftSum" style="margin-top:12px;font-size:14px;color:var(--muted)"></div>
+      <label class="chk" id="gManualWrap" style="margin-top:10px"><input type="checkbox" id="gManual"> <b>จับฉลากมือ</b> — ไม่ใช้โปรแกรมสุ่ม · Reception ใส่เลขฉลากแล้วกดยืนยันรับของ</label>
       <label class="chk"><input type="checkbox" id="gGuest" checked> แขกจับของได้ด้วย</label>
       <div class="hint">โอกาสได้ของแต่ละอย่าง = จำนวนที่เหลือ ÷ ของที่เหลือทั้งหมด → ของน้อยชิ้น (เช่น บัตรกำนัล) ได้ยากโดยธรรมชาติ และไม่มีทางแจกเกินจำนวนจริง</div>
     </div>
@@ -520,7 +521,7 @@ async function initDB(){
   col('seats',s=>{S.seats=Object.fromEntries(s.docs.map(d=>[d.id,String(d.data().t)]));});
   col('giftOf',s=>{S.giftOf={};S.handed={};s.docs.forEach(d=>{const x=d.data();S.giftOf[d.id]=x;if(x.handed)S.handed[d.id]=x.handed;});});
   DB.doc('gifts/stock').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().items)){S.gifts=s.data().items.map(x=>({...x}));S.giftsSaved=true;}else S.giftsSaved=false;scheduleRender();},onErr);
-  DB.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};S.teamN=+c.teamN||DEFAULT_TEAMS;S.seatCfg={size:+((c.seat||{}).size)||SEAT_DEF.size};S.seatZone=c.seatZone||S.seatZone||{};S.prizes=Array.isArray(c.prizes)?c.prizes:[];S.eventDate=c.eventDate||DEFAULT_EVENT;buildPeople();if($('#tN'))$('#tN').value=String(S.teamN);if($('#evDate'))$('#evDate').value=S.eventDate;scheduleRender();},onErr);
+  DB.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};S.giftManual=c.giftManual!==false;S.teamN=+c.teamN||DEFAULT_TEAMS;S.seatCfg={size:+((c.seat||{}).size)||SEAT_DEF.size};S.seatZone=c.seatZone||S.seatZone||{};S.prizes=Array.isArray(c.prizes)?c.prizes:[];S.eventDate=c.eventDate||DEFAULT_EVENT;buildPeople();if($('#tN'))$('#tN').value=String(S.teamN);if($('#evDate'))$('#evDate').value=S.eventDate;scheduleRender();},onErr);
 }
 
 // ---------- helpers ----------
@@ -842,11 +843,16 @@ const gCol=code=>GCOL[Math.max(0,S.gifts.findIndex(g=>g.code===code))%GCOL.lengt
 const given=code=>Object.values(S.giftOf).filter(x=>x.code===code).length;
 const remain=g=>Math.max(0,(+g.qty||0)-given(g.code));
 const giftEligible=p=>p.gift!==false&&(p.kind==='staff'||$('#gGuest').checked);
-function giftResult(id){const x=S.giftOf[id],g=giftBy(x.code)||{name:'(ลบออกจากรายการแล้ว)'};
+function giftResult(id){const x=S.giftOf[id];
+  if(x.manual) return `<div class="giftres" style="--gc:#2da853"><div class="gcode">${x.code==='-'?'✓':esc(x.code)}</div><div><div class="gname">รับของขวัญแล้ว${x.code==='-'?'':' · ฉลากเลข '+esc(x.code)}</div><div class="gsub">จับฉลากมือ · บันทึกโดย ${esc(NAMES[x.by]||x.by||'')}</div></div></div>`;
+  const g=giftBy(x.code)||{name:'(ลบออกจากรายการแล้ว)'};
   return `<div class="giftres" style="--gc:${gCol(x.code)}"><div class="gcode">${esc(x.code)}</div><div><div class="gname">${esc(g.name)}</div><div class="gsub">รหัสของขวัญ ${esc(x.code)} · ไปรับที่โต๊ะของขวัญ${S.handed[id]?' · <b style="color:var(--green)">รับของแล้ว ✓</b>':''}</div></div></div>`;}
 function giftHtml(id,slot){
   const p=byId[id]; if(!p||!S.checkins[id]||!giftEligible(p)) return '';
   if(S.giftOf[id]) return `<div class="giftbox" id="${slot}">${giftResult(id)}</div>`;
+  if(S.giftManual){ if(!CAN_WRITE) return '';
+    return `<div class="giftbox" id="${slot}"><div class="gtitle">🎁 ของขวัญ · จับฉลากจากกล่อง</div><div class="gsub" style="margin-bottom:10px">ให้พนักงานจับฉลาก 1 ใบ แล้วใส่เลขที่ได้ (ไม่ใส่ก็ได้) → กดยืนยันรับของ</div>
+      <div class="drawctl"><input type="number" class="mgNo" min="1" placeholder="เลขฉลาก" style="width:140px;font-size:20px"><button class="btn pink mgOk" data-gid="${esc(id)}">✓ รับของขวัญแล้ว</button></div></div>`;}
   if(!S.giftsSaved) return `<div class="giftbox" id="${slot}"><div class="gsub">🎁 ยังไม่ได้ตั้งรายการของขวัญ — Admin ตั้งที่แท็บ "ของขวัญ" ก่อน</div></div>`;
   if(!CAN_WRITE) return '';
   return `<div class="giftbox" id="${slot}"><div class="gtitle">🎁 จับของขวัญ</div><div class="gsub" style="margin-bottom:10px">หันจอให้พนักงานกดเอง · 1 คน จับได้ 1 ครั้ง</div><button class="btn gold gbtn" data-gid="${esc(id)}">🎁 กดจับของขวัญ</button></div>`;
@@ -857,6 +863,16 @@ async function lockGifts(){ // short lease so two tablets never hand out the las
   return false;
 }
 function bindGift(slot){
+  const mb=document.querySelector(`#${slot} .mgOk`);
+  if(mb){ mb.onclick=()=>{const id=mb.dataset.gid; if(S.giftOf[id]) return;
+      const raw=(document.querySelector(`#${slot} .mgNo`).value||'').trim(), n=raw?String(parseInt(raw,10)):'-';
+      if(raw&&!(+n>=1)){toast('เลขฉลากไม่ถูกต้อง',true);return;}
+      if(n!=='-'&&S.gifts.length&&S.giftsSaved&&!giftBy(n)){toast(`ไม่มีฉลากเลข ${n} ในรายการ (1–${S.gifts.length})`,true);return;}
+      const dupe=n!=='-'&&Object.keys(S.giftOf).find(k=>S.giftOf[k].code===n);
+      if(dupe){toast(`ฉลากเลข ${n} บันทึกให้ ${disp(byId[dupe]||{name:dupe})} ไปแล้ว — เช็คเลขอีกครั้ง`,true);return;}
+      const now=Date.now(), rec={code:n,at:now,by:ME||'',handed:now,manual:true};
+      S.giftOf[id]=rec; S.handed[id]=now; wset('giftOf/'+id,rec); toast('บันทึกรับของขวัญแล้ว'+(n==='-'?'':' · ฉลาก '+n)); renderDetail(); renderGifts&&renderGifts();};
+    return; }
   const b=document.querySelector(`#${slot} .gbtn`); if(!b) return;
   b.onclick=async()=>{
     const id=b.dataset.gid; if(S.giftOf[id]||giftSpinning) return;
@@ -876,6 +892,7 @@ function bindGift(slot){
     spin();
   };
 }
+$('#gManual').addEventListener('change',e=>{if(!IS_ADMIN){e.target.checked=S.giftManual;return;}S.giftManual=e.target.checked;wmerge('config/main',{giftManual:S.giftManual});toast(S.giftManual?'เปลี่ยนเป็นจับฉลากมือ':'เปลี่ยนเป็นให้โปรแกรมสุ่ม');renderDetail();});
 function saveGifts(){S.giftsSaved=true;wset('gifts/stock',{items:S.gifts.map(g=>({code:g.code,name:g.name,qty:+g.qty||0}))});}
 function renderGifts(){
   if(!$('#giftRows')) return;
@@ -889,6 +906,7 @@ function renderGifts(){
   $('#giftSum').innerHTML=(S.giftsSaved?'':'<span style="color:var(--amber)">⚠ ยังไม่ได้บันทึกรายการของขวัญ (ตัวอย่าง) — Admin แก้แล้วกด บันทึก</span><br>')+`ของรวม <b>${totalQty}</b> ชิ้น · คนมีสิทธิ์จับ <b>${elig}</b> คน · จับไปแล้ว <b>${drawn}</b> คน`+(totalQty<elig?` · <span style="color:var(--red)">⚠ ของไม่พอ ขาด ${elig-totalQty} ชิ้น</span>`:` · <span style="color:var(--green)">ของพอ</span>`);
   document.querySelectorAll('.gin').forEach(el=>el.onchange=()=>{if(!IS_ADMIN)return;const g=S.gifts[+el.dataset.i];g[el.dataset.f]=el.dataset.f==='qty'?Math.max(0,+el.value||0):el.value.slice(0,80);saveGifts();renderGifts();});
   document.querySelectorAll('[data-gdel]').forEach(b=>b.onclick=async()=>{const g=S.gifts[+b.dataset.gdel];if(given(g.code)){toast('มีคนจับได้ของนี้แล้ว ลบไม่ได้ — ตั้งจำนวนเท่าที่แจกไปแทน',true);return;}if(await confirmBox(`ลบของรหัส ${esc(g.code)}?`)){S.gifts.splice(+b.dataset.gdel,1);saveGifts();renderGifts();}});
+  $('#gManual').checked=!!S.giftManual; $('#gManual').disabled=!IS_ADMIN;
   $('#gAdd').style.display=IS_ADMIN?'':'none'; $('#gSave').style.display=IS_ADMIN&&!S.giftsSaved?'':'none';
   const qq=norm($('#gq').value);
   const rows=Object.entries(S.giftOf).filter(([id])=>byId[id]).sort((a,b)=>b[1].at-a[1].at).filter(([id,x])=>{const p=byId[id];return !qq||[p.id,p.name,p.nick].some(v=>norm(v).includes(qq))||norm(x.code)===qq;});
@@ -1200,7 +1218,7 @@ buildPeople(); renderEverything(); initDB();
 
 
 // ---- auto-update ----
-const BUILD='20261210105635';
+const BUILD='20261211091323';
 (function(){let shown=false;
   async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(v&&v!==BUILD&&!shown){const busy=typeof spinning!=='undefined'&&spinning; const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value;
