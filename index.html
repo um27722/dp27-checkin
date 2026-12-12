@@ -754,14 +754,20 @@ try{JSON.parse(sessionStorage.getItem('dp27rev')||'[]').forEach(x=>REVEALED.add(
 const saveRev=()=>{try{sessionStorage.setItem('dp27rev',JSON.stringify([...REVEALED]));}catch(e){}};
 const curPx=()=>{const x=(S.prizes||[])[curPrize];return x&&x.name===$('#prize').value.trim()?x:null;};
 const hidden=()=>{const x=curPx();return !!x&&!REVEALED.has(x.name);};
-function mysteryHtml(){const i=curPrize+1;return `<div class="myst" id="myst"><div class="q">🎁</div><div class="t">รางวัลต่อไป…</div></div>
+const WHO={staff:'พนักงานทุกคน (DPharmacy + DEAR Hearing)',core:'พนักงาน (ไม่รวม PC ภายนอก)',coA:'พนักงาน DPharmacy',coB:'พนักงาน DEAR Hearing',guest:'แขก walk-in',all:'ทุกคนในงาน'};
+function forWhoHtml(x){const g=WHO[x.group]||(GROUPS.find(y=>y.v===x.group)||GROUPS[0]).l;const n=pool().length;
+  return `<div class="forwho" style="margin:14px auto 4px;max-width:900px;padding:14px 22px;border-radius:16px;background:rgba(232,23,93,.08);border:2px solid rgba(232,23,93,.35)">
+  <div style="font-size:30px;font-weight:800;color:var(--text)">🎯 สำหรับ: ${esc(g)}</div>
+  <div style="font-size:22px;margin-top:6px;color:var(--text)">ผู้มีสิทธิ์: ${x.minT?`อายุงาน <b>${x.minT} ปีขึ้นไป</b> · `:''}เช็คอินแล้ว · ยังไม่เคยได้รางวัล</div>
+  <div style="font-size:20px;margin-top:6px;color:var(--muted)">ลุ้นกันทั้งหมด <b style="color:var(--text);font-size:26px">${n}</b> คน</div></div>`;}
+function mysteryHtml(){const i=curPrize+1;return `<div class="myst" id="myst"><div class="q">🎁</div><div class="t">รางวัลต่อไป…</div></div>${curPx()?forWhoHtml(curPx()):''}
   <div class="ws" style="margin-top:8px">${CAN_WRITE?'<button class="btn gold" id="revealBtn" style="font-size:22px;padding:14px 34px">✨ เปิดรางวัล</button>':''}</div>`;}
 function doReveal(){const x=curPx(); if(!x) return; const m=$('#myst'); const b=$('#revealBtn'); if(b) b.disabled=true;
   if(m){m.classList.add('shake');m.querySelector('.t').textContent='3';}
   let n=3; const tick=setInterval(()=>{n--; if(m&&n>0) m.querySelector('.t').textContent=String(n);
     if(n<=0){clearInterval(tick); REVEALED.add(x.name); saveRev(); SHOWREV=x.name; renderPrizes(); renderPool(); confetti();}},800);}
 let SHOWREV=null;
-function revealHtml(x){const left=x.qty-prizeWon(x.name);return `<div class="revealed"><div class="pn">${esc(x.name)}</div><div class="pq">${x.qty>1?`ทั้งหมด ${x.qty} รางวัล · เหลือ ${left}`:'1 รางวัล'} · ${esc((GROUPS.find(g=>g.v===x.group)||GROUPS[0]).l)}${x.minT?` · อายุงาน ${x.minT} ปีขึ้นไป`:''}</div><div class="ws" style="margin-top:10px">กด “เริ่มวิ่งชื่อ” เพื่อจับ</div></div>`;}
+function revealHtml(x){const left=x.qty-prizeWon(x.name);return `<div class="revealed"><div class="pn">${esc(x.name)}</div><div class="pq">${x.qty>1?`ทั้งหมด ${x.qty} รางวัล · เหลือ ${left}`:'1 รางวัล'}</div>${forWhoHtml(x)}<div class="ws" style="margin-top:10px">กด “เริ่มวิ่งชื่อ” เพื่อจับ</div></div>`;}
 function confetti(){const st=$('#stage'); if(!st) return; st.style.position='relative';
   for(let i=0;i<40;i++){const e=document.createElement('span');e.className='conf';e.textContent=['🎉','✨','🎊','⭐','💛'][i%5];
     e.style.left=Math.random()*100+'%';e.style.top='-20px';e.style.animationDelay=(Math.random()*.6)+'s';st.appendChild(e);setTimeout(()=>e.remove(),3000);}}
@@ -1240,7 +1246,7 @@ buildPeople(); renderEverything(); initDB();
 
 
 // ---- auto-update ----
-const BUILD='20261212203649';
+const BUILD='20261212204809';
 (function(){let shown=false;
   async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(v&&v!==BUILD&&!shown){const busy=typeof spinning!=='undefined'&&spinning; const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value;
