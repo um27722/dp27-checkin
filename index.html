@@ -771,7 +771,7 @@ function doReveal(){const x=curPx(); if(!x) return; const m=$('#myst'); const b=
   let n=3; const tick=setInterval(()=>{n--; if(m&&n>0) m.querySelector('.t').textContent=String(n);
     if(n<=0){clearInterval(tick); REVEALED.add(x.name); saveRev(); SHOWREV=x.name; renderPrizes(); renderPool(); confetti();}},800);}
 let SHOWREV=null;
-function revealHtml(x){const left=x.qty-prizeWon(x.name);return `<div class="revealed"><div class="pn">${esc(x.name)}</div><div class="pq">${x.qty>1?`ทั้งหมด ${x.qty} รางวัล · เหลือ ${left}`:'1 รางวัล'}</div>${forWhoHtml(x)}<div class="ws" style="margin-top:10px">กด “เริ่มวิ่งชื่อ” เพื่อจับ</div></div>`;}
+function revealHtml(x){const left=x.qty-prizeWon(x.name),u=/oppo|โทรศัพท์|มือถือ|phone/i.test(x.name)?'เครื่อง':'รางวัล',bn=x.qty>=5?Math.min(5,left):1;return `<div class="revealed"><div class="pn">${esc(x.name)}</div>${x.qty>1?`<div style="font-size:46px;font-weight:900;color:#ffd84d;margin:8px 0 2px;text-shadow:0 3px 14px rgba(0,0,0,.35)">ทั้งหมด ${x.qty} ${u}!</div><div style="font-size:28px;font-weight:800;margin:4px 0">${bn>1?`📱 จับทีละ ${bn} คน · `:''}เหลือ ${left} ${u}</div>`:'<div class="pq">1 รางวัล</div>'}${forWhoHtml(x)}<div class="ws" style="margin-top:10px">กด “เริ่มวิ่งชื่อ” เพื่อจับ</div></div>`;}
 function confetti(){const st=$('#stage'); if(!st) return; st.style.position='relative';
   for(let i=0;i<40;i++){const e=document.createElement('span');e.className='conf';e.textContent=['🎉','✨','🎊','⭐','💛'][i%5];
     e.style.left=Math.random()*100+'%';e.style.top='-20px';e.style.animationDelay=(Math.random()*.6)+'s';st.appendChild(e);setTimeout(()=>e.remove(),3000);}}
@@ -1250,7 +1250,7 @@ buildPeople(); renderEverything(); initDB();
 
 
 // ---- auto-update ----
-const BUILD='20261212205310';
+const BUILD='20261212210113';
 (function(){let shown=false;
   async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(v&&v!==BUILD&&!shown){const busy=typeof spinning!=='undefined'&&spinning; const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value;
