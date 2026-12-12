@@ -766,11 +766,11 @@ function confetti(){const st=$('#stage'); if(!st) return; st.style.position='rel
   for(let i=0;i<40;i++){const e=document.createElement('span');e.className='conf';e.textContent=['🎉','✨','🎊','⭐','💛'][i%5];
     e.style.left=Math.random()*100+'%';e.style.top='-20px';e.style.animationDelay=(Math.random()*.6)+'s';st.appendChild(e);setTimeout(()=>e.remove(),3000);}}
 // --- fair spread: still random, but units (company / region / branch) already above their fair share get a lower chance
-function fairWeights(ids){
+function fairWeights(ids,extra){
   const base=Object.keys(S.checkins).map(id=>byId[id]).filter(p=>p&&p.kind==='staff'&&p.draw!==false);
   const N=base.length||1, units=p=>['c:'+p.company,'r:'+p.company+'|'+regionOf(p),'b:'+bkey(p)];
   const size={};base.forEach(p=>units(p).forEach(u=>size[u]=(size[u]||0)+1));
-  const wins=S.winners.filter(w=>!w.absent).map(w=>byId[w.id]).filter(p=>p&&p.kind==='staff');
+  const wins=S.winners.filter(w=>!w.absent).map(w=>byId[w.id]).concat((extra||[]).map(id=>byId[id])).filter(p=>p&&p.kind==='staff');
   const won={};wins.forEach(p=>units(p).forEach(u=>won[u]=(won[u]||0)+1));const K=wins.length;
   const K_={c:1.2,r:1.5,b:2.5};
   const w={};ids.forEach(id=>{const p=byId[id];let f=1;
@@ -807,7 +807,7 @@ $('#pEdit').onclick=()=>{if(!IS_ADMIN)return;
 
 function batchN(){const x=curPx();if(!x||x.qty<5)return 1;return Math.max(1,Math.min(5,x.qty-prizeWon(x.name),pool().length));}
 function pickMore(first,n){const ids=[first];const cand=pool().filter(x=>x!==first);
-  while(ids.length<n&&cand.length){let tot=0;cand.forEach(x=>tot+=(FW&&FW[x])||1);let r=Math.random()*tot,i=cand.length-1;for(let j=0;j<cand.length;j++){r-=(FW&&FW[cand[j]])||1;if(r<=0){i=j;break;}}ids.push(cand.splice(i,1)[0]);}
+  while(ids.length<n&&cand.length){const FW=fairWeights(cand,ids);let tot=0;cand.forEach(x=>tot+=(FW&&FW[x])||1);let r=Math.random()*tot,i=cand.length-1;for(let j=0;j<cand.length;j++){r-=(FW&&FW[cand[j]])||1;if(r<=0){i=j;break;}}ids.push(cand.splice(i,1)[0]);}
   return ids;}
 function finishBatch(ids){
   const prize=$('#prize').value.trim()||'รางวัล',st=$('#stage'),px=curPx();FW=null;
@@ -1240,7 +1240,7 @@ buildPeople(); renderEverything(); initDB();
 
 
 // ---- auto-update ----
-const BUILD='20261212202400';
+const BUILD='20261212202550';
 (function(){let shown=false;
   async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(v&&v!==BUILD&&!shown){const busy=typeof spinning!=='undefined'&&spinning; const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value;
