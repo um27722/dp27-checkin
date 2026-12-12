@@ -334,7 +334,7 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
           <div class="drawctl"><input type="text" id="ballNo" placeholder="เช่น 27 หรือ G5"><button class="btn gold" id="ballBtn">เปิดชื่อ</button></div>
           <div class="hint">ถ้าเลขที่จับได้ไม่มีเจ้าของ ได้รางวัลแล้ว หรือไม่อยู่ในกลุ่มรอบนี้ ระบบจะบอกให้จับใหม่</div>
         </div>
-        <div class="hint">ในหม้อมีเฉพาะคนที่ <b>reception ยืนยันแล้ว</b> · ได้รางวัลแล้วไม่สุ่มซ้ำ · ไม่อยู่ = สละสิทธิ์ · ขึ้นรับต้องโชว์สายรัดเลขตรงกับจอ</div>
+        <div class="hint">ในหม้อมีเฉพาะคนที่ <b>reception ยืนยันแล้ว</b> · ได้รางวัลแล้วไม่สุ่มซ้ำ · ไม่อยู่ = สละสิทธิ์</div>
       </div>
       <div class="card recent">
         <h3>ผู้ได้รางวัล</h3>
@@ -689,7 +689,7 @@ function renderWall(msg){
    <div class="big" id="big">${msg||`<div class="wn">ในหม้อ ${n} คน</div><div class="ws">ชื่อทุกคนที่มีสิทธิ์รอบนี้อยู่บนจอ — หาชื่อตัวเองเจอไหม?</div>`}</div>
    ${running?'<button class="btn pink stopbtn" id="stopBtn">✋ หยุด!</button>':''}
    ${!running&&!hidden()&&mode==='wall'&&CAN_WRITE&&!$('#drawBtn').disabled?'<button class="btn pink stopbtn" id="fsStart">▶ เริ่มวิ่งชื่อ</button>':''}
-   <div class="wall" id="wall">${all.map(id=>{const p=byId[id],c=S.checkins[id],out=cb.has(p.branch);return `<span class="chip ${p.kind==='guest'?'gst':p.company==='DEAR Hearing'?'dear':'dpc'} ${out?'out':''}" data-id="${esc(id)}"><b>${bandLabel(c)}</b>${esc((p.nick||'').replace(/^คุณ/,'')||p.name)}${p.nick?' '+esc(p.name.replace(/^(นางสาว|นาย|นาง|Mr\.|Ms\.|Mrs\.|ดร\.|นายแพทย์)\s*/,'').split(' ')[0]):''}</span>`}).join('')||'<div class="empty">ยังไม่มีใครในหม้อรอบนี้</div>'}</div>`;
+   <div class="wall" id="wall">${all.map(id=>{const p=byId[id],c=S.checkins[id],out=cb.has(p.branch);return `<span class="chip ${p.kind==='guest'?'gst':p.company==='DEAR Hearing'?'dear':'dpc'} ${out?'out':''}" data-id="${esc(id)}">${esc((p.nick||'').replace(/^คุณ/,'')||p.name)}${p.nick?' '+esc(p.name.replace(/^(นางสาว|นาย|นาง|Mr\.|Ms\.|Mrs\.|ดร\.|นายแพทย์)\s*/,'').split(' ')[0]):''}</span>`}).join('')||'<div class="empty">ยังไม่มีใครในหม้อรอบนี้</div>'}</div>`;
   const fb=$('#fsStart'); if(fb) fb.onclick=()=>$('#drawBtn').click();
   const sb=$('#stopBtn'); if(sb) sb.onclick=stopSpin;
   const rb=$('#revealBtn'); if(rb) rb.onclick=doReveal;
@@ -704,7 +704,7 @@ function hop(){
   c.classList.add('hot');
   const w=$('#wall'); if(w&&(c.offsetTop<w.scrollTop||c.offsetTop>w.scrollTop+w.clientHeight-30)) w.scrollTop=c.offsetTop-w.clientHeight/2;
   const id=c.dataset.id, p=byId[id];
-  $('#big').innerHTML=`<div class="wn">${esc(p.name)}</div><div class="ws">สายรัด ${bandLabel(S.checkins[id])}</div>`;
+  $('#big').innerHTML=`<div class="wn">${esc(disp(p))}</div><div class="ws">${esc(p.company)}${p.kind==='staff'?' · '+esc(p.branch):''}</div>`;
   return id;
 }
 function syncChips(){document.querySelectorAll('#tchips button').forEach(b=>b.classList.toggle('on',+b.dataset.y===minY()));}
@@ -813,7 +813,7 @@ function finishBatch(ids){
   const prize=$('#prize').value.trim()||'รางวัล',st=$('#stage'),px=curPx();FW=null;
   const done=px?prizeWon(prize):0, abs=new Set();
   st.innerHTML=`<div class="prize">🎉 ${esc(prize)}${px?` <span class="pleft">ใบที่ ${done+1}–${done+ids.length}/${px.qty}</span>`:''}</div><div class="round">ออกครั้งนี้ ${ids.length} คน · ใครไม่อยู่ แตะที่การ์ดของคนนั้น</div>
-  <div class="bgrid">${ids.map(id=>{const p=byId[id],c=S.checkins[id];return `<div class="bcard" data-bid="${esc(id)}"><img src="${p.photo}" alt=""><div class="nm">${esc(disp(p))}</div><div class="br">${esc(p.company)}${p.kind==='staff'?' · '+esc(p.branch):''}</div>${bandHtml(c)}<div class="ab">แตะ = ไม่อยู่</div></div>`;}).join('')}</div>
+  <div class="bgrid">${ids.map(id=>{const p=byId[id],c=S.checkins[id];return `<div class="bcard" data-bid="${esc(id)}"><img src="${p.photo}" alt=""><div class="nm">${esc(disp(p))}</div><div class="br" style="font-size:15px;color:var(--text);font-weight:600">${p.kind==='staff'?'สาขา '+esc(p.branch):''}<br><span style="font-size:12px;color:var(--muted);font-weight:400">${esc(p.company)}</span></div><div class="ab">แตะ = ไม่อยู่</div></div>`;}).join('')}</div>
   <div class="btns" style="justify-content:center"><button class="btn gold" id="bOk">✓ ยืนยันผล · ขึ้นรับ ${ids.length} คน</button></div>`;
   const upd=()=>{$('#bOk').textContent=`✓ ยืนยันผล · ขึ้นรับ ${ids.length-abs.size} คน`+(abs.size?` · สละสิทธิ์ ${abs.size}`:'');};
   st.querySelectorAll('.bcard').forEach(el=>el.onclick=()=>{const id=el.dataset.bid;if(abs.has(id))abs.delete(id);else abs.add(id);el.classList.toggle('abs',abs.has(id));el.querySelector('.ab').textContent=abs.has(id)?'ไม่อยู่ · สละสิทธิ์':'แตะ = ไม่อยู่';upd();});
@@ -827,8 +827,8 @@ function finish(id){
   const p=byId[id],c=S.checkins[id],prize=$('#prize').value.trim()||'รางวัล',st=$('#stage');
   const px=(S.prizes||[])[curPrize],pc=px&&px.name===prize&&px.qty>1?` <span class="pleft">ใบที่ ${prizeWon(prize)+1}/${px.qty} · เหลือ ${px.qty-prizeWon(prize)-1}</span>`:'';FW=null;
   st.innerHTML=`<div class="prize">🎉 ${esc(prize)}${pc}</div><div class="round">รอบนี้: ${grp().l}</div><img src="${p.photo}" alt=""><div class="wn">${esc(disp(p))}</div>
-  <div class="ws">${esc(p.id)} · ${esc(p.company)}${p.kind==='staff'?' · '+esc(p.branch):''}</div><div style="margin-bottom:16px">${bandHtml(c)}</div>
-  <div class="btns" style="justify-content:center"><button class="btn gold" id="claim">✓ ขึ้นรับแล้ว (สายรัดตรง)</button><button class="btn ghost" id="absent">ไม่อยู่ · สละสิทธิ์</button></div>`;
+  <div class="ws" style="font-size:26px;font-weight:700;color:var(--text);margin:6px 0 18px">${p.kind==='staff'?'สาขา '+esc(p.branch)+' · ':''}${esc(p.company)}</div>
+  <div class="btns" style="justify-content:center"><button class="btn gold" id="claim">✓ ขึ้นรับแล้ว</button><button class="btn ghost" id="absent">ไม่อยู่ · สละสิทธิ์</button></div>`;
   const rec=extra=>{const doc='w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const r={id,prize,at:Date.now(),by:ME||'',...extra};S.winners.push({_doc:doc,...r});wset('winners/'+doc,r);};
   $('#claim').onclick=()=>{rec({});spinning=false;renderWinners();renderStats();renderPool();const nx=afterClaim();renderWall(`<div class="wn" style="color:var(--green)">✓ ${esc(p.nick||p.name)} ได้ ${esc(prize)}</div><div class="ws">${nx||'เปลี่ยนชื่อรางวัล / กลุ่ม แล้วสุ่มต่อได้เลย'}</div>`);};
   $('#absent').onclick=()=>{rec({prize:'(ไม่อยู่ — สละสิทธิ์)',absent:true});spinning=false;renderWinners();renderPool();renderWall(`<div class="wn" style="color:var(--amber)">${esc(p.nick||p.name)} ไม่อยู่ — สละสิทธิ์</div><div class="ws">${mode==='wall'?'กด “เริ่มวิ่งชื่อ” แล้วให้แขกกดหยุดอีกครั้ง':'จับลูกปิงปองใหม่'}</div>`);};
@@ -1240,7 +1240,7 @@ buildPeople(); renderEverything(); initDB();
 
 
 // ---- auto-update ----
-const BUILD='20261212202550';
+const BUILD='20261212203649';
 (function(){let shown=false;
   async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(v&&v!==BUILD&&!shown){const busy=typeof spinning!=='undefined'&&spinning; const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value;
