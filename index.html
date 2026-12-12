@@ -224,6 +224,7 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
 @keyframes fall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(520px) rotate(540deg);opacity:0}}
 .pleft{display:inline-block;background:#e8175d;color:#fff;border-radius:999px;padding:2px 14px;font-size:.6em;vertical-align:middle;margin-left:8px}
 #stage:fullscreen{overflow:auto;padding:30px}
+#fsStart{display:none}#stage:fullscreen #fsStart{display:inline-block}
 </style>
 </head>
 <body>
@@ -686,7 +687,9 @@ function renderWall(msg){
    <div class="legend"><span><i style="background:#2da853"></i>DPharmacy</span><span><i style="background:#fff;border:2px solid #1a75b0"></i>DEAR Hearing</span><span><i style="background:#7b5cd6"></i>แขก</span></div>
    <div class="big" id="big">${msg||`<div class="wn">ในหม้อ ${n} คน</div><div class="ws">ชื่อทุกคนที่มีสิทธิ์รอบนี้อยู่บนจอ — หาชื่อตัวเองเจอไหม?</div>`}</div>
    ${running?'<button class="btn pink stopbtn" id="stopBtn">✋ หยุด!</button>':''}
+   ${!running&&!hidden()&&mode==='wall'&&CAN_WRITE&&!$('#drawBtn').disabled?'<button class="btn pink stopbtn" id="fsStart">▶ เริ่มวิ่งชื่อ</button>':''}
    <div class="wall" id="wall">${all.map(id=>{const p=byId[id],c=S.checkins[id],out=cb.has(p.branch);return `<span class="chip ${p.kind==='guest'?'gst':p.company==='DEAR Hearing'?'dear':'dpc'} ${out?'out':''}" data-id="${esc(id)}"><b>${bandLabel(c)}</b>${esc((p.nick||'').replace(/^คุณ/,'')||p.name)}${p.nick?' '+esc(p.name.replace(/^(นางสาว|นาย|นาง|Mr\.|Ms\.|Mrs\.|ดร\.|นายแพทย์)\s*/,'').split(' ')[0]):''}</span>`}).join('')||'<div class="empty">ยังไม่มีใครในหม้อรอบนี้</div>'}</div>`;
+  const fb=$('#fsStart'); if(fb) fb.onclick=()=>$('#drawBtn').click();
   const sb=$('#stopBtn'); if(sb) sb.onclick=stopSpin;
   const rb=$('#revealBtn'); if(rb) rb.onclick=doReveal;
   if(hidden()) $('#wall').style.visibility='hidden'; 
@@ -1218,7 +1221,7 @@ buildPeople(); renderEverything(); initDB();
 
 
 // ---- auto-update ----
-const BUILD='20261211091323';
+const BUILD='20261212201711';
 (function(){let shown=false;
   async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(v&&v!==BUILD&&!shown){const busy=typeof spinning!=='undefined'&&spinning; const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value;
