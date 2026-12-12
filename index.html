@@ -225,6 +225,7 @@ body.is-admin .stab .sp{cursor:pointer}body.is-admin .stab .sp:hover{background:
 .pleft{display:inline-block;background:#e8175d;color:#fff;border-radius:999px;padding:2px 14px;font-size:.6em;vertical-align:middle;margin-left:8px}
 #stage:fullscreen{overflow:auto;padding:30px}
 #fsStart{display:none}#stage:fullscreen #fsStart{display:inline-block}
+.bgrid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:10px 0 16px}.bcard{width:180px;background:var(--card);border-radius:14px;padding:10px 8px;text-align:center;border:3px solid var(--hot);cursor:pointer;transition:.2s}.bcard img{width:120px!important;height:140px!important;margin:0 0 8px!important;border-width:3px!important}.bcard .nm{font-weight:700;font-size:18px;line-height:1.25}.bcard .br{font-size:12px;color:var(--muted);margin:2px 0 6px}.bcard .ab{font-size:13px;margin-top:6px;color:var(--muted)}.bcard.abs{opacity:.35;border-color:#999;filter:grayscale(1)}.bcard.abs .ab{color:var(--amber);font-weight:700}
 </style>
 </head>
 <body>
@@ -683,7 +684,7 @@ function renderWall(msg){
   const prize=hidden()?'🎁 รางวัลต่อไป…':esc($('#prize').value.trim()||'รางวัล')+(px&&px.qty>1?`<span class="pleft">เหลือ ${Math.max(0,px.qty-prizeWon(px.name))}/${px.qty}</span>`:'');
   if(hidden()&&!msg) msg=mysteryHtml();
   if(!msg&&!running&&px&&SHOWREV===px.name) msg=revealHtml(px);
-  $('#stage').innerHTML=`<div class="prize">${prize}</div><div class="round">รอบนี้: ${grp().l}${minY()?` · อายุงาน ${minY()} ปีขึ้นไป`:''}${+$('#cap').value?` · สาขาละไม่เกิน ${+$('#cap').value} รางวัล`:''}</div>
+  $('#stage').innerHTML=`<div class="prize">${prize}</div><div class="round">รอบนี้: ${grp().l}${minY()?` · อายุงาน ${minY()} ปีขึ้นไป`:''}${+$('#cap').value?` · สาขาละไม่เกิน ${+$('#cap').value} รางวัล`:''}${!hidden()&&batchN()>1?` · <b>กดครั้งนี้ออก ${batchN()} คน</b>`:''}</div>
    <div class="legend"><span><i style="background:#2da853"></i>DPharmacy</span><span><i style="background:#fff;border:2px solid #1a75b0"></i>DEAR Hearing</span><span><i style="background:#7b5cd6"></i>แขก</span></div>
    <div class="big" id="big">${msg||`<div class="wn">ในหม้อ ${n} คน</div><div class="ws">ชื่อทุกคนที่มีสิทธิ์รอบนี้อยู่บนจอ — หาชื่อตัวเองเจอไหม?</div>`}</div>
    ${running?'<button class="btn pink stopbtn" id="stopBtn">✋ หยุด!</button>':''}
@@ -727,7 +728,7 @@ function stopSpin(){
   if(!running) return; running=false; clearInterval(timer);
   const sb=$('#stopBtn'); if(sb) sb.remove();
   let k=0; const extra=10+Math.floor(Math.random()*6); let last=null;
-  const slow=()=>{ last=hop(); k++; if(k<extra) setTimeout(slow,90+k*k*9); else setTimeout(()=>finish(last),500); };
+  const slow=()=>{ last=hop(); k++; if(k<extra) setTimeout(slow,90+k*k*9); else setTimeout(()=>{const n=batchN(); if(n>1) finishBatch(pickMore(last,n)); else finish(last);},500); };
   slow();
 }
 $('#ballBtn').onclick=()=>{
@@ -804,6 +805,24 @@ $('#pEdit').onclick=()=>{if(!IS_ADMIN)return;
   $('#mOk').onclick=()=>{const L=parsePrizes($('#pTxt').value);$('#modal').classList.remove('on');S.prizes=L;wmerge('config/main',{prizes:L});curPrize=-1;renderPrizes();toast(`บันทึก ${L.length} รางวัล`);};
   $('#mNo').onclick=()=>$('#modal').classList.remove('on');};
 
+function batchN(){const x=curPx();if(!x||x.qty<5)return 1;return Math.max(1,Math.min(5,x.qty-prizeWon(x.name),pool().length));}
+function pickMore(first,n){const ids=[first];const cand=pool().filter(x=>x!==first);
+  while(ids.length<n&&cand.length){let tot=0;cand.forEach(x=>tot+=(FW&&FW[x])||1);let r=Math.random()*tot,i=cand.length-1;for(let j=0;j<cand.length;j++){r-=(FW&&FW[cand[j]])||1;if(r<=0){i=j;break;}}ids.push(cand.splice(i,1)[0]);}
+  return ids;}
+function finishBatch(ids){
+  const prize=$('#prize').value.trim()||'รางวัล',st=$('#stage'),px=curPx();FW=null;
+  const done=px?prizeWon(prize):0, abs=new Set();
+  st.innerHTML=`<div class="prize">🎉 ${esc(prize)}${px?` <span class="pleft">ใบที่ ${done+1}–${done+ids.length}/${px.qty}</span>`:''}</div><div class="round">ออกครั้งนี้ ${ids.length} คน · ใครไม่อยู่ แตะที่การ์ดของคนนั้น</div>
+  <div class="bgrid">${ids.map(id=>{const p=byId[id],c=S.checkins[id];return `<div class="bcard" data-bid="${esc(id)}"><img src="${p.photo}" alt=""><div class="nm">${esc(disp(p))}</div><div class="br">${esc(p.company)}${p.kind==='staff'?' · '+esc(p.branch):''}</div>${bandHtml(c)}<div class="ab">แตะ = ไม่อยู่</div></div>`;}).join('')}</div>
+  <div class="btns" style="justify-content:center"><button class="btn gold" id="bOk">✓ ยืนยันผล · ขึ้นรับ ${ids.length} คน</button></div>`;
+  const upd=()=>{$('#bOk').textContent=`✓ ยืนยันผล · ขึ้นรับ ${ids.length-abs.size} คน`+(abs.size?` · สละสิทธิ์ ${abs.size}`:'');};
+  st.querySelectorAll('.bcard').forEach(el=>el.onclick=()=>{const id=el.dataset.bid;if(abs.has(id))abs.delete(id);else abs.add(id);el.classList.toggle('abs',abs.has(id));el.querySelector('.ab').textContent=abs.has(id)?'ไม่อยู่ · สละสิทธิ์':'แตะ = ไม่อยู่';upd();});
+  $('#bOk').onclick=()=>{
+    ids.forEach((id,i)=>{const doc='w'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,6);const r=abs.has(id)?{id,prize:'(ไม่อยู่ — สละสิทธิ์)',absent:true,at:Date.now()+i,by:ME||''}:{id,prize,at:Date.now()+i,by:ME||''};S.winners.push({_doc:doc,...r});wset('winners/'+doc,r);});
+    spinning=false;renderWinners();renderStats();renderPool();const nx=afterClaim();
+    const got=ids.filter(x=>!abs.has(x)).map(x=>esc(byId[x].nick||byId[x].name)).join(', ');
+    renderWall(`<div class="wn" style="color:var(--green)">✓ ได้ ${esc(prize)} ${ids.length-abs.size} คน</div><div class="ws">${got}${abs.size?` · สละสิทธิ์ ${abs.size} คน`:''}</div><div class="ws">${nx||''}</div>`);};
+}
 function finish(id){
   const p=byId[id],c=S.checkins[id],prize=$('#prize').value.trim()||'รางวัล',st=$('#stage');
   const px=(S.prizes||[])[curPrize],pc=px&&px.name===prize&&px.qty>1?` <span class="pleft">ใบที่ ${prizeWon(prize)+1}/${px.qty} · เหลือ ${px.qty-prizeWon(prize)-1}</span>`:'';FW=null;
@@ -1221,7 +1240,7 @@ buildPeople(); renderEverything(); initDB();
 
 
 // ---- auto-update ----
-const BUILD='20261212201711';
+const BUILD='20261212202400';
 (function(){let shown=false;
   async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(v&&v!==BUILD&&!shown){const busy=typeof spinning!=='undefined'&&spinning; const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value;
